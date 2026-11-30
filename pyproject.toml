@@ -40,14 +40,14 @@ dev = [
   { include-group = "dev-required" },
   { include-group = "dev-subprojects" },
 ]
-docs = ["mkdocstrings-python==2.0.11", "zensical==0.1.3"]
+docs = ["mkdocstrings-python==2.0.11", "zensical==0.1.4"]
 
 # All dependencies required for CI, including running baseline tests.
 dev-required = [
   "upstream-protobuf",
 
   "buf-bin==1.75.0",
-  "hypothesis==6.170.17",
+  "hypothesis==6.170.24",
   "license-header==0.0.1",
   "poethepoet==0.49.0",
   "protoc-runner==36.2",
@@ -58,7 +58,7 @@ dev-required = [
   "pytest-xdist==3.8.0",
   "ruff==0.17.6",
   "tombi==1.11.3",
-  "ty==0.0.109",
+  "ty==0.0.113",
 ]
 
 # Optional dependencies, used for development of optional features. We run tests without
