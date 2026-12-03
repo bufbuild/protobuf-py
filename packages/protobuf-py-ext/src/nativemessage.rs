@@ -5,8 +5,8 @@ use pyo3::{
     sync::PyOnceLock,
     types::{
         PyAnyMethods as _, PyByteArray, PyByteArrayMethods as _, PyBytes, PyBytesMethods as _,
-        PyDict, PyDictMethods as _, PyList, PyListMethods as _, PyString, PyStringMethods as _,
-        PyTuple, PyType, PyTypeMethods as _,
+        PyDict, PyDictMethods as _, PyFloat, PyFloatMethods as _, PyList, PyListMethods as _,
+        PyString, PyStringMethods as _, PyTuple, PyType, PyTypeMethods as _,
     },
 };
 
@@ -405,7 +405,9 @@ impl NativeMessage {
             } else if let Ok(oneof) = source_value.cast::<Oneof>() {
                 let value = deepcopy_oneof(py, oneof)?;
                 member.attr.set(slf, &value)?;
-            } else {
+            } else if member.field_number.is_some() || !scalar_is_zero_value(&source_value)? {
+                // A scalar or enum without presence tracking has implicit presence,
+                // so it is only set in the source when it is not the zero value.
                 member.attr.set(slf, &source_value)?;
             }
         }
@@ -586,6 +588,15 @@ fn deepcopy_dict(
         }
     }
     Ok(())
+}
+
+/// Whether a scalar or enum value is the zero value of its type.
+fn scalar_is_zero_value(value: &Bound<'_, PyAny>) -> PyResult<bool> {
+    if let Ok(float) = value.cast::<PyFloat>() {
+        let float = float.value();
+        return Ok(float == 0.0 && float.is_sign_positive());
+    }
+    Ok(!value.is_truthy()?)
 }
 
 fn deepcopy_oneof<'py>(
