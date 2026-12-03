@@ -64,11 +64,7 @@ _DURATION_RE = re.compile(r"^(-?[0-9]+)(?:\.([0-9]{0,9}))?s$")
 
 
 def decode_error(type_name: str, json: JsonValue) -> ValueError:
-    """Returns the error for JSON that does not decode to the message.
-
-    That includes JSON of the wrong type, which is an error in the payload
-    rather than a TypeError.
-    """
+    """Returns the error for JSON that does not decode to the message."""
     return ValueError(f"cannot decode {type_name} from JSON: {json}")
 
 
