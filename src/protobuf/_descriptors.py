@@ -15,9 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field as dataclassfield
 from enum import IntEnum
-from typing import TYPE_CHECKING, Literal, TypeAlias, cast, final
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, Literal, TypeAlias, assert_never, cast, final
 
 from ._wire import WireType
 

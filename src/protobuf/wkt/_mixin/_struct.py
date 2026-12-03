@@ -14,9 +14,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Literal, TypeAlias, TypeVar, cast
-
-from typing_extensions import Self
+from typing import TYPE_CHECKING, Literal, Self, TypeAlias, TypeVar, cast
 
 if TYPE_CHECKING:
     from protobuf import Oneof
