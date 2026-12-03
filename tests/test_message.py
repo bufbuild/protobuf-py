@@ -18,6 +18,8 @@ import gc
 import pickle
 from weakref import WeakValueDictionary
 
+import pytest
+
 from tests.gen.messages_pb import MixedFields
 
 
@@ -31,10 +33,24 @@ def test_message_weakref() -> None:
     assert len(refs) == 0
 
 
-def test_message_pickle() -> None:
-    msg = MixedFields(
-        explicit_field=123, implicit_field=456, repeated_field=["a", "b", "c"]
-    )
-    pickled = pickle.dumps(msg)
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+@pytest.mark.parametrize(
+    "msg",
+    [
+        pytest.param(MixedFields(), id="empty"),
+        pytest.param(
+            MixedFields(
+                explicit_field=123, implicit_field=456, repeated_field=["a", "b", "c"]
+            ),
+            id="fields",
+        ),
+        pytest.param(
+            MixedFields(message_field=MixedFields.Bar(value="a")), id="nested"
+        ),
+    ],
+)
+def test_message_pickle(msg: MixedFields, protocol: int) -> None:
+    pickled = pickle.dumps(msg, protocol)
     unpickled = pickle.loads(pickled)  # noqa: S301
+    assert type(unpickled) is MixedFields
     assert unpickled == msg
