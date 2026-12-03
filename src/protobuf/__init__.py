@@ -35,6 +35,7 @@ from ._descriptors import (
     DescOneof,
     DescService,
     DescUnknownField,
+    FieldPresence,
     ScalarType,
 )
 from ._enum import Enum, enum_is_unknown
@@ -70,6 +71,7 @@ __all__ = [
     "DescUnknownField",
     "Enum",
     "Extension",
+    "FieldPresence",
     "Message",
     "Oneof",
     "Registry",

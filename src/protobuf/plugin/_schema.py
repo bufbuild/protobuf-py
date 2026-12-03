@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Generic, Protocol, TypeVar, overload
 from protobuf import DescFile
 from protobuf._file_registry import _get_file_edition
 from protobuf.wkt import FileDescriptorSet
+from protobuf.wkt.google.protobuf.descriptor_pb import Edition
 
 from ._file import File, _File
 from ._ident import Module
@@ -115,7 +116,7 @@ class _Schema(Generic[T_co]):
                 continue
             edition = _get_file_edition(source_by_name.get(file.name, file))
             if edition < minimum_edition or edition > maximum_edition:
-                msg = f"{file.name} has edition {edition}, which is outside the supported range {minimum_edition} to {maximum_edition}"
+                msg = f"{file.name} has edition {edition}, which is outside the supported range {Edition(minimum_edition)} to {Edition(maximum_edition)}"
                 raise ValueError(msg)
 
         reg = FileDescriptorSet(
