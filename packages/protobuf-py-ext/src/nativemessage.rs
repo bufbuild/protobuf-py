@@ -406,8 +406,6 @@ impl NativeMessage {
                 let value = deepcopy_oneof(py, oneof)?;
                 member.attr.set(slf, &value)?;
             } else if member.field_number.is_some() || !scalar_is_zero_value(&source_value)? {
-                // A scalar or enum without presence tracking has implicit presence,
-                // so it is only set in the source when it is not the zero value.
                 member.attr.set(slf, &source_value)?;
             }
         }
