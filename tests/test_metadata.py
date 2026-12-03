@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 
 _ROOT = Path(__file__).parent.parent
-_ROOT_PYPROJECT = tomllib.loads((_ROOT / "pyproject.toml").read_text())
+_ROOT_PYPROJECT = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
 # Directories of the packages released together to PyPI.
 _RELEASED = [
@@ -38,7 +38,9 @@ _STATUS_PREFIX = "Development Status :: "
 
 
 def _project(directory: str) -> dict[str, Any]:
-    return tomllib.loads((_ROOT / directory / "pyproject.toml").read_text())["project"]
+    return tomllib.loads(
+        (_ROOT / directory / "pyproject.toml").read_text(encoding="utf-8")
+    )["project"]
 
 
 def _minimum_minor(project: dict[str, Any]) -> int:
@@ -99,4 +101,4 @@ def test_description(directory: str) -> None:
 @pytest.mark.parametrize("directory", _RELEASED)
 def test_readme(directory: str) -> None:
     readme = _ROOT / directory / _project(directory)["readme"]
-    assert readme.read_text().strip()
+    assert readme.read_text(encoding="utf-8").strip()
