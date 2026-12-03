@@ -146,6 +146,17 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
+      - name: check versions match the tag
+        if: github.ref_type == 'tag'
+        run: |
+          for dir in . packages/protobuf-py packages/protobuf-py-ext packages/protoc-gen-py; do
+            version="$(uv version --short --directory "$dir")"
+            if [ "$version" != "${GITHUB_REF_NAME#v}" ]; then
+              echo "::error::$dir is version $version, but the tag is $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: wheels-*
