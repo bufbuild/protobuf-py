@@ -117,7 +117,7 @@ def read_message(
         return message
     if depth > DEPTH_LIMIT:
         msg = f"exceeded maximum recursion depth {DEPTH_LIMIT} while parsing message"
-        raise RecursionError(msg)
+        raise ValueError(msg)
     desc_message = message._desc
     # Fields of a length-delimited message must not read past its length.
     previous_limit = reader.push_limit(length)
