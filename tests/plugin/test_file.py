@@ -13,6 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
+import ast
 from textwrap import dedent
 from typing import TYPE_CHECKING
 
@@ -690,6 +691,42 @@ class TestDoc:
             ''',
         )
 
+    @pytest.mark.parametrize(
+        ("summary", "expected"),
+        [
+            pytest.param('He said "hi"', 'He said "hi\\"', id="quote"),
+            pytest.param('Empty is ""', 'Empty is "\\"', id="two-quotes"),
+            pytest.param('Triple """', 'Triple \\"\\"\\"', id="triple-quotes"),
+            pytest.param('Escaped \\"', 'Escaped \\\\\\"', id="backslash-quote"),
+        ],
+    )
+    def test_single_line_trailing_quote(self, summary: str, expected: str) -> None:
+        """A trailing quote must not run into the closing quotes."""
+        f = _file()
+        with f.doc(summary):
+            pass
+
+        docstring = gen_write(f, "test_pb.py").splitlines()[-1]
+        assert docstring == f'"""{expected}"""'
+        assert ast.literal_eval(docstring) == summary
+
+    def test_trailing_quote_before_body(self) -> None:
+        def write(f: File) -> None:
+            with f.doc('He said "hi"'):
+                f.print("Longer description.")
+
+        _test_generated_file(
+            write,
+            '''\
+            from __future__ import annotations
+
+
+            """He said "hi"
+            Longer description.
+            """
+            ''',
+        )
+
     def test_with_scope(self) -> None:
         def write(f: File) -> None:
             with f.doc("Get a user by ID."):
@@ -796,6 +833,34 @@ class TestDescriptorImports:
                 plugin_version="0.0.0",
                 parameter="",
             ),
+        )
+
+    @pytest.mark.parametrize(
+        ("path", "module", "dependency"),
+        [
+            pytest.param("__init__.py", Module("."), 0, id="base"),
+            pytest.param("pkg/__init__.py", Module(".pkg"), 1, id="subpackage"),
+        ],
+    )
+    def test_file_import_in_own_package_init(
+        self, desc: DescFile, path: str, module: Module, dependency: int
+    ) -> None:
+        """A package's __init__.py imports the modules the package contains."""
+
+        def write(f: File) -> None:
+            f.print("d = ", desc.dependencies[dependency], ".desc()")
+
+        _test_generated_file(
+            write,
+            """\
+            from __future__ import annotations
+
+            from . import b_pb
+
+
+            d = b_pb.desc()
+            """,
+            file=_file(path, module),
         )
 
     def test_wkt_import_not_generated(self, desc: DescFile) -> None:
@@ -990,17 +1055,21 @@ class TestDescriptorImports:
         )["input.proto"]
 
 
-def _test_generated_file(
-    build: Callable[[File], None], expected: str, file: _File | None = None
-) -> None:
-    g = file or _File(
-        path="test_pb.py",
-        module=Module(".test_pb"),
+def _file(path: str = "test_pb.py", module: Module | None = None) -> _File:
+    return _File(
+        path=path,
+        module=module or Module(".test_pb"),
         file_to_generate=frozenset(),
         plugin_name="test",
         plugin_version="0.0.0",
         parameter="",
     )
+
+
+def _test_generated_file(
+    build: Callable[[File], None], expected: str, file: _File | None = None
+) -> None:
+    g = file or _file()
     build(g)
     output = gen_write(g, "test_pb.py")
     assert output == dedent(expected)

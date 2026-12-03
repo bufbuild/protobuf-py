@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 def handle(self, request: MyRequest) -> MyResponse: ...
 ```
 
-`Ident.for_desc()` accepts `DescMessage`, `DescEnum`, `DescExtension`, or `DescFile` (for the file descriptor variable).
+`Ident.for_desc()` accepts `DescMessage`, `DescEnum`, `DescExtension`, or `DescFile` (for the generated `_pb` module).
 
 ### Other imports
 
