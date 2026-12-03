@@ -21,5 +21,6 @@ example/users.binpb
 site/
 .benchmarks/
 packages/protobuf-py-ext/target
+packages/protobuf-py-ext/THIRD_PARTY_LICENSES.txt
 *.so
 *.dSYM
