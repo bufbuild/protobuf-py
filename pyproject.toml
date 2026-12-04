@@ -46,19 +46,25 @@ docs = ["mkdocstrings-python==2.0.11", "zensical==0.1.4"]
 dev-required = [
   "upstream-protobuf",
 
+  { include-group = "test" },
+
   "buf-bin==1.75.0",
-  "hypothesis==6.170.24",
   "license-header==0.0.1",
   "poethepoet==0.49.0",
   "protoc-runner==36.2",
   "pyright==1.1.414",
-  "pytest==9.2.0",
-  "pytest-benchmark==5.3.1",
   "pytest-cov==7.1.0",
-  "pytest-xdist==3.8.0",
   "ruff==0.17.6",
   "tombi==1.11.3",
   "ty==0.0.113",
+]
+
+test = [
+  "googleapis-googleapis-bufbuild-py==0.7.0.2.20261015202054+8ac61b9e5023",
+  "hypothesis==6.170.24",
+  "pytest==9.2.0",
+  "pytest-benchmark==5.3.1",
+  "pytest-xdist==3.8.0",
 ]
 
 # Optional dependencies, used for development of optional features. We run tests without
@@ -69,8 +75,6 @@ dev-optional = [
   "example-plugin",
   "protobuf-py",
   "protoc-gen-py",
-
-  "googleapis-googleapis-bufbuild-py==0.7.0.2.20261015202054+8ac61b9e5023",
 
   "pydantic==2.14.4",
 ]
