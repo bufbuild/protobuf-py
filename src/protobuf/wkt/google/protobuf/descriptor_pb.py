@@ -30,8 +30,8 @@ from typing import Literal, NoReturn, TYPE_CHECKING, TypeAlias
 
 from protobuf import Enum
 from protobuf._boot import Message, boot, unset
+from protobuf._codegen import deprecated
 from protobuf.wkt._mixin import FileDescriptorSetMixin
-from typing_extensions import deprecated
 
 if TYPE_CHECKING:
     from typing import overload

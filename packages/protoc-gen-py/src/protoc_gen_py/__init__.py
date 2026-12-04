@@ -59,6 +59,7 @@ _EXTENSION = _PROTOBUF.ident("Extension")
 _CODEGEN = _PROTOBUF.module("_codegen")
 _FILE_DESC = _CODEGEN.ident("file_desc")
 _CHECK_VERSION = _CODEGEN.ident("check_version")
+_DEPRECATED = _CODEGEN.ident("deprecated")
 _BOOT_MOD = _PROTOBUF.module("_boot")
 _BOOT_MESSAGE = _BOOT_MOD.ident("Message")
 _BOOT = _BOOT_MOD.ident("boot")
@@ -71,7 +72,6 @@ _TYPE_ALIAS = _TYPING.ident("TypeAlias")
 _TYPE_CHECKING = _TYPING.ident("TYPE_CHECKING")
 _OVERLOAD = _TYPING.ident("overload")
 _ENUM_META = Module("enum").ident("EnumMeta")
-_DEPRECATED = Module("typing_extensions").ident("deprecated")
 # Use private aliases to prevent collisions with gencode.
 _DEPRECATED_ALIAS = "_deprecated"
 _OVERLOAD_ALIAS = "_overload"
