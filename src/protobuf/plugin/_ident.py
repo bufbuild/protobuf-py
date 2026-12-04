@@ -162,5 +162,5 @@ class Ident:
     type_only: bool = field(default=False, hash=False, compare=False)
 
     _desc: DescEnum | DescMessage | DescExtension | DescFile | None = field(
-        default=None, repr=False, hash=False, compare=False
+        default=None, repr=False, hash=False, compare=False, kw_only=True
     )

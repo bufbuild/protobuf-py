@@ -28,8 +28,8 @@ from ._descriptors import (
     DescFieldValueScalar,
     DescFieldValueSingular,
     DescOneof,
+    FieldPresence,
     ScalarType,
-    SupportedFieldPresence,
 )
 
 
@@ -74,7 +74,7 @@ def requires_presence(member: DescField) -> bool:
         and member.value.oneof is None
         and not isinstance(member.value, DescFieldValueMessage)
     ):
-        return member.presence != SupportedFieldPresence.IMPLICIT
+        return member.presence != FieldPresence.IMPLICIT
     return False
 
 

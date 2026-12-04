@@ -31,8 +31,8 @@ from ._descriptors import (
     DescFieldValueMessage,
     DescFieldValueScalar,
     DescMessage,
+    FieldPresence,
     ScalarType,
-    SupportedFieldPresence,
 )
 from ._oneof import Oneof
 from ._wkt_registry import is_null_value_enum, match_wkt
@@ -154,7 +154,7 @@ def _message_to_json_value(message: Message, opts: ToJsonOptions) -> JsonValue:
     for desc_field in message._desc.fields:
         if not message._contains_member(desc_field) and (
             not opts.always_emit_implicit
-            or desc_field.presence != SupportedFieldPresence.IMPLICIT
+            or desc_field.presence != FieldPresence.IMPLICIT
         ):
             continue
         value = message._get_member(desc_field)
