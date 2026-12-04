@@ -17,11 +17,12 @@ import pytest
 
 pytest.importorskip("pydantic", reason="optional dependency not installed")
 
+import json
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from protobuf.wkt import Duration, FileDescriptorSet, Timestamp
+from protobuf.wkt import Duration, FileDescriptorSet, Timestamp, Value
 
 from .gen.comments_pb import MessageWithComments
 from .gen.messages_pb import MixedFields
@@ -65,6 +66,34 @@ def test_adapter_invalid() -> None:
         assert ta.validate_json(b'{"uint32Field": "bear"}') == Scalars()
 
 
+# Values that are not valid ProtoJSON for Scalars.
+_INVALID = [
+    pytest.param(5, id="not-object"),
+    pytest.param({"stringField": 5}, id="wrong-type"),
+    pytest.param({"int64Field": 10**100}, id="out-of-range"),
+]
+
+
+@pytest.mark.parametrize("value", _INVALID)
+def test_adapter_invalid_python(value: object) -> None:
+    with pytest.raises(ValidationError):
+        TypeAdapter(Scalars).validate_python(value)
+
+
+@pytest.mark.parametrize("value", _INVALID)
+def test_adapter_invalid_json(value: object) -> None:
+    with pytest.raises(ValidationError):
+        TypeAdapter(Scalars).validate_json(json.dumps(value))
+
+
+def test_adapter_invalid_nesting_depth() -> None:
+    value: list[object] = []
+    for _ in range(200):
+        value = [value]
+    with pytest.raises(ValidationError):
+        TypeAdapter(Value).validate_python(value)
+
+
 class Model(BaseModel):
     msg: Scalars
 
@@ -85,6 +114,18 @@ def test_model_invalid() -> None:
         Model.model_validate({"msg": {"uint32Field": "bear"}})
     with pytest.raises(ValidationError):
         Model.model_validate_json('{"msg": {"uint32Field": "bear"}}')
+
+
+@pytest.mark.parametrize("value", _INVALID)
+def test_model_invalid_python(value: object) -> None:
+    with pytest.raises(ValidationError):
+        Model.model_validate({"msg": value})
+
+
+@pytest.mark.parametrize("value", _INVALID)
+def test_model_invalid_json(value: object) -> None:
+    with pytest.raises(ValidationError):
+        Model.model_validate_json(json.dumps({"msg": value}))
 
 
 def test_json_schema_nested_refs() -> None:

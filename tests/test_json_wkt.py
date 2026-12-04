@@ -359,7 +359,7 @@ def test_duration_to_json_error(seconds: int, nanos: int, match: str) -> None:
 
 @pytest.mark.parametrize(
     ("json_str", "error_type"),
-    [("123", TypeError), ('"3.5"', ValueError), ('"315576000001s"', ValueError)],
+    [("123", ValueError), ('"3.5"', ValueError), ('"315576000001s"', ValueError)],
 )
 def test_duration_from_json_error(json_str: str, error_type: type[Exception]) -> None:
     with pytest.raises(error_type, match="cannot decode"):
@@ -399,7 +399,7 @@ def test_timestamp_to_json_error(seconds: int, nanos: int, match: str) -> None:
 @pytest.mark.parametrize(
     ("json_str", "error_type", "match"),
     [
-        ("123", TypeError, "cannot decode"),
+        ("123", ValueError, "cannot decode"),
         ('"not-a-timestamp"', ValueError, "invalid RFC 3339"),
         ('"2025-01-27t11:42:15Z"', ValueError, "invalid RFC 3339"),
         ('"2025-01-27 11:42:15Z"', ValueError, "invalid RFC 3339"),
@@ -456,7 +456,7 @@ def test_field_mask_to_json_irreversible(path: str) -> None:
 @pytest.mark.parametrize(
     ("json_str", "error_type", "match"),
     [
-        ("123", TypeError, "cannot decode"),
+        ("123", ValueError, "cannot decode"),
         ('"user.display_name,photo"', ValueError, "path names must be lowerCamelCase"),
     ],
 )
@@ -469,8 +469,11 @@ def test_field_mask_from_json_error(
 
 @pytest.mark.parametrize("message_type", [Value, DoubleValue])
 def test_from_json_integer_too_large_for_double(message_type: type[Message]) -> None:
-    with pytest.raises(OverflowError):
-        message_type.from_json("1" + "0" * 400)
+    value = 10**400
+    with pytest.raises(ValueError, match="int too large to convert to float"):
+        message_type.from_json(str(value))
+    with pytest.raises(ValueError, match="int too large to convert to float"):
+        message_from_json_value(message_type, value)
 
 
 @pytest.mark.parametrize(
@@ -498,7 +501,7 @@ def test_value_to_json_error(message: Message, match: str) -> None:
 
 @pytest.mark.parametrize("json_str", ['"abc"', "[1, 2]"])
 def test_struct_from_json_error(json_str: str) -> None:
-    with pytest.raises(TypeError, match="cannot decode"):
+    with pytest.raises(ValueError, match="cannot decode"):
         Struct.from_json(json_str)
 
 
@@ -517,7 +520,7 @@ def test_struct_from_json_duplicate_key_inner() -> None:
 
 @pytest.mark.parametrize("json_str", ['"abc"', '{"a": 1}'])
 def test_list_value_from_json_error(json_str: str) -> None:
-    with pytest.raises(TypeError, match="cannot decode"):
+    with pytest.raises(ValueError, match="cannot decode"):
         ListValue.from_json(json_str)
 
 
@@ -532,9 +535,9 @@ def test_list_value_from_json_error(json_str: str) -> None:
 def test_from_json_deep_nesting_rejected(
     message_type: type[Message], json_str: str
 ) -> None:
-    with pytest.raises(RecursionError, match="exceeded maximum recursion depth"):
+    with pytest.raises(ValueError, match="exceeded maximum recursion depth"):
         message_type.from_json(json_str)
-    with pytest.raises(RecursionError, match="exceeded maximum recursion depth"):
+    with pytest.raises(ValueError, match="exceeded maximum recursion depth"):
         message_from_json_value(message_type, json.loads(json_str))
 
 
@@ -565,7 +568,7 @@ def test_from_json_deep_nesting_within_limit(
             ValueError,
             "is not in the type registry",
         ),
-        ('"abc"', TypeError, "cannot decode"),
+        ('"abc"', ValueError, "cannot decode"),
     ],
 )
 def test_any_from_json_error(
