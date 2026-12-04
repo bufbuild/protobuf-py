@@ -37,10 +37,10 @@ from protobuf import (
     DescMessage,
     DescOneof,
     Enum,
+    FieldPresence,
     Message,
     ScalarType,
 )
-from protobuf._descriptors import SupportedFieldPresence
 from protobuf._names import proto_camel_case
 from protobuf._sanitization import escape_extension_name
 from protobuf.plugin import File, Ident, Module, Schema, get_comments, run
@@ -57,6 +57,7 @@ _EXTENSION = _PROTOBUF.ident("Extension")
 _CODEGEN = _PROTOBUF.module("_codegen")
 _FILE_DESC = _CODEGEN.ident("file_desc")
 _CHECK_VERSION = _CODEGEN.ident("check_version")
+_DEPRECATED = _CODEGEN.ident("deprecated")
 _BOOT_MOD = _PROTOBUF.module("_boot")
 _BOOT_MESSAGE = _BOOT_MOD.ident("Message")
 _BOOT = _BOOT_MOD.ident("boot")
@@ -69,7 +70,6 @@ _TYPE_ALIAS = _TYPING.ident("TypeAlias")
 _TYPE_CHECKING = _TYPING.ident("TYPE_CHECKING")
 _OVERLOAD = _TYPING.ident("overload")
 _ENUM_META = Module("enum").ident("EnumMeta")
-_DEPRECATED = Module("typing_extensions").ident("deprecated")
 # Use private aliases to prevent collisions with gencode.
 _DEPRECATED_ALIAS = "_deprecated"
 _OVERLOAD_ALIAS = "_overload"
@@ -499,7 +499,7 @@ def _repr(value: object) -> str | list[object]:
                 if (
                     isinstance(member.value, DescFieldValueSingular)
                     and not isinstance(member.value, DescFieldValueMessage)
-                    and member.presence != SupportedFieldPresence.IMPLICIT
+                    and member.presence != FieldPresence.IMPLICIT
                     and member not in value
                 ):
                     parts.extend(
@@ -584,7 +584,7 @@ def _member_init_default(member: DescField | DescOneof) -> str | list[object]:
     if (
         isinstance(member, DescField)
         and isinstance(member.value, DescFieldValueScalar)
-        and member.presence == SupportedFieldPresence.IMPLICIT
+        and member.presence == FieldPresence.IMPLICIT
     ):
         return [" = ", _scalar_zero_value(member.value.scalar)]
     return " | None = None"
@@ -729,9 +729,9 @@ def _extension_provenance(desc: DescExtension) -> str:
 def _singular_label(field: DescField, field_value: DescFieldValueSingular) -> str:
     """Returns the label prefix for a singular field ('optional ', 'required ', or '')."""
     match field.presence:
-        case SupportedFieldPresence.LEGACY_REQUIRED:
+        case FieldPresence.LEGACY_REQUIRED:
             return "required "
-        case SupportedFieldPresence.EXPLICIT if field_value.oneof is None:
+        case FieldPresence.EXPLICIT if field_value.oneof is None:
             return "optional "
         case _:
             return ""
@@ -740,9 +740,9 @@ def _singular_label(field: DescField, field_value: DescFieldValueSingular) -> st
 def _extension_singular_label(ext: DescExtension) -> str:
     """Returns the label prefix for a singular extension ('optional ', 'required ', or '')."""
     match ext.presence:
-        case SupportedFieldPresence.LEGACY_REQUIRED:
+        case FieldPresence.LEGACY_REQUIRED:
             return "required "
-        case SupportedFieldPresence.EXPLICIT:
+        case FieldPresence.EXPLICIT:
             return "optional "
         case _:
             return ""

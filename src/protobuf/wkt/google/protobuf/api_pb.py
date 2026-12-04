@@ -29,8 +29,7 @@ check_version("0.7.0")
 from typing import Literal, TYPE_CHECKING, TypeAlias
 
 from protobuf import Message
-from protobuf._codegen import file_desc
-from typing_extensions import deprecated
+from protobuf._codegen import deprecated, file_desc
 
 from . import source_context_pb, type_pb
 

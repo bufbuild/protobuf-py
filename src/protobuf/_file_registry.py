@@ -53,8 +53,8 @@ from ._descriptors import (
     DescMethod,
     DescOneof,
     DescService,
+    FieldPresence,
     ScalarType,
-    SupportedFieldPresence,
 )
 from ._names import proto_camel_case
 from ._registry import Registry
@@ -74,6 +74,7 @@ if TYPE_CHECKING:
     from ._message import Message
     from .wkt.google.protobuf.descriptor_pb import (
         DescriptorProto,
+        Edition,
         EnumDescriptorProto,
         EnumValueDescriptorProto,
         FieldDescriptorProto,
@@ -698,17 +699,20 @@ def _find_map_entry_fields(
             raise TypeError(msg)
 
 
-def _get_file_edition(proto: FileDescriptorProto) -> int:
+def _get_file_edition(proto: FileDescriptorProto) -> Edition:
+    # Imported here because this also runs while descriptor_pb is bootstrapping.
+    from .wkt.google.protobuf.descriptor_pb import Edition  # noqa: PLC0415
+
     match proto.syntax:
         case "" | "proto2":
-            return _EDITION_PROTO2
+            return Edition(_EDITION_PROTO2)
         case "proto3":
-            return _EDITION_PROTO3
+            return Edition(_EDITION_PROTO3)
         case "editions":
             if proto.edition == _EDITION_UNSTABLE:
                 # EDITION_UNSTABLE is a sandbox for in-development features. Collapse it
                 # to maximum edition so test-only editions aren't leaked to users.
-                return _MAXIMUM_EDITION
+                return Edition(_MAXIMUM_EDITION)
             if proto.edition > _MAXIMUM_EDITION:
                 msg = f"{proto.name}: unsupported edition: {proto.edition}"
                 raise ValueError(msg)
@@ -728,20 +732,20 @@ def _get_field_presence(
     *,
     in_oneof: bool = False,
     is_ext: bool = False,
-) -> SupportedFieldPresence:
+) -> FieldPresence:
     if proto.label == _LABEL_REQUIRED:
-        return SupportedFieldPresence.LEGACY_REQUIRED
+        return FieldPresence.LEGACY_REQUIRED
     if proto.label == _LABEL_REPEATED:
-        return SupportedFieldPresence.IMPLICIT
+        return FieldPresence.IMPLICIT
     if in_oneof or proto.proto3_optional or is_ext:
-        return SupportedFieldPresence.EXPLICIT
+        return FieldPresence.EXPLICIT
     resolved = _resolve_feature("field_presence", (proto, parent))
-    if resolved == SupportedFieldPresence.IMPLICIT and proto.type in (
+    if resolved == FieldPresence.IMPLICIT and proto.type in (
         _TYPE_GROUP,
         _TYPE_MESSAGE,
     ):
-        return SupportedFieldPresence.EXPLICIT
-    return SupportedFieldPresence(resolved)
+        return FieldPresence.EXPLICIT
+    return FieldPresence(resolved)
 
 
 def _is_packable_field(proto: FieldDescriptorProto) -> bool:

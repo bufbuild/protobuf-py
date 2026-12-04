@@ -29,6 +29,7 @@ from protobuf import (
     DescOneof,
     ScalarType,
 )
+from protobuf.wkt.google.protobuf import descriptor_pb
 from protobuf.wkt.google.protobuf.descriptor_pb import (
     Edition,
     FeatureSet,
@@ -43,15 +44,18 @@ if TYPE_CHECKING:
 class TestDescFile:
     def test_proto2_syntax(self, protoc: Protoc) -> None:
         desc = protoc.compile_file('syntax = "proto2";')
-        assert desc.edition == Edition.PROTO2
+        assert desc.edition is Edition.PROTO2
 
     def test_proto3_syntax(self, protoc: Protoc) -> None:
         desc = protoc.compile_file('syntax = "proto3";')
-        assert desc.edition == Edition.PROTO3
+        assert desc.edition is Edition.PROTO3
 
     def test_edition_2023(self, protoc: Protoc) -> None:
         desc = protoc.compile_file('edition = "2023";')
-        assert desc.edition == Edition.EDITION_2023
+        assert desc.edition is Edition.EDITION_2023
+
+    def test_bootstrapped_file(self) -> None:
+        assert descriptor_pb.desc().edition is Edition.PROTO2
 
     def test_dependencies(self, protoc: Protoc) -> None:
         result = protoc.compile(

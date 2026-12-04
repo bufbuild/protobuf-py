@@ -13,8 +13,13 @@
 # limitations under the License.
 from __future__ import annotations
 
-from typing import cast
+import dataclasses
+from typing import TYPE_CHECKING, cast
 
+import pytest
+
+import protobuf
+import protobuf.plugin
 from protobuf import (
     DescFieldValue,
     DescFieldValueEnum,
@@ -24,6 +29,27 @@ from protobuf import (
     DescFieldValueScalar,
 )
 from protobuf.wkt.google.protobuf import descriptor_pb
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
+
+_DATACLASSES = [
+    cls
+    for module in (protobuf, protobuf.plugin)
+    for name in module.__all__
+    if dataclasses.is_dataclass(cls := getattr(module, name))
+]
+
+
+@pytest.mark.parametrize("cls", _DATACLASSES, ids=lambda cls: cls.__name__)
+def test_private_fields_are_keyword_only(cls: type[DataclassInstance]) -> None:
+    """Private fields cannot be passed or matched by position."""
+    positional = [
+        field.name
+        for field in dataclasses.fields(cls)
+        if field.name.startswith("_") and field.init and not field.kw_only
+    ]
+    assert positional == []
 
 
 def test_descriptor_type_narrow() -> None:

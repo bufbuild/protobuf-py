@@ -19,7 +19,9 @@ This module may change without following semver, and is not safe to consume dire
 
 from __future__ import annotations
 
-__all__ = ["check_version", "file_desc"]
+__all__ = ["check_version", "deprecated", "file_desc"]
+
+from typing_extensions import deprecated
 
 from ._file import file_desc
 from ._version import check_version

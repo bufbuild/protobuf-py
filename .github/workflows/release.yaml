@@ -22,8 +22,30 @@ env:
   ABI3T_FLAGS: -i 3.15t --features pyo3/abi3t-py315
 
 jobs:
+  ext-licenses:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install cargo-about
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-about@0.9.3
+
+      - name: Collect third-party licenses
+        run: cargo about generate --locked about.hbs --output-file THIRD_PARTY_LICENSES.txt
+        working-directory: packages/protobuf-py-ext
+
+      - name: Upload third-party licenses
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: third-party-licenses
+          path: packages/protobuf-py-ext/THIRD_PARTY_LICENSES.txt
+
   ext:
     runs-on: ${{ matrix.runner }}
+    needs:
+      - ext-licenses
     strategy:
       matrix:
         include:
@@ -47,6 +69,12 @@ jobs:
             target: aarch64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download third-party licenses
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: third-party-licenses
+          path: packages/protobuf-py-ext
 
       - name: Build wheels
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
@@ -83,8 +111,16 @@ jobs:
 
   ext-sdist:
     runs-on: ubuntu-26.04
+    needs:
+      - ext-licenses
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download third-party licenses
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: third-party-licenses
+          path: packages/protobuf-py-ext
 
       - name: Build sdist
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
@@ -110,10 +146,29 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
+      - name: check versions match the tag
+        if: github.ref_type == 'tag'
+        run: |
+          for dir in . packages/protobuf-py packages/protobuf-py-ext packages/protoc-gen-py; do
+            version="$(uv version --short --directory "$dir")"
+            if [ "$version" != "${GITHUB_REF_NAME#v}" ]; then
+              echo "::error::$dir is version $version, but the tag is $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: wheels-*
           path: dist/
           merge-multiple: true
+
+      # maturin skips a missing license file without failing the build.
+      - name: Check third-party licenses are bundled
+        run: |
+          for wheel in dist/protobuf_py_ext-*.whl; do
+            unzip -l "${wheel}" '*/licenses/THIRD_PARTY_LICENSES.txt' > /dev/null
+          done
 
       - run: uv sync --frozen
 
