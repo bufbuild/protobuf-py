@@ -17,9 +17,7 @@ import pkgutil
 import sys
 from collections import defaultdict
 from contextlib import AbstractContextManager, contextmanager
-from typing import TYPE_CHECKING, Any, Final, Protocol
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, Any, Final, Protocol, assert_never
 
 import protobuf.wkt.google.protobuf
 import protobuf.wkt.google.protobuf.compiler

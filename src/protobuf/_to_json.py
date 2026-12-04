@@ -19,9 +19,7 @@ import math
 import sys
 from base64 import b64encode
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, Any, assert_never
 
 from ._descriptors import (
     DescEnum,

@@ -18,9 +18,7 @@ import math
 import struct
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, Any, assert_never
 
 from protobuf._descriptors import (
     DescEnum,
@@ -473,7 +471,7 @@ def _quote_bytes(value: bytes) -> str:
         # Valid data takes a single pass; the loop repeats once per invalid byte.
         try:
             text = value[pos:].decode()
-        except UnicodeDecodeError as e:  # noqa: PERF203
+        except UnicodeDecodeError as e:
             # Emit the valid prefix, escape the first invalid byte individually,
             # and resume decoding right after it.
             if e.start > 0:

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, TypeAlias, cast
 
 from ._descriptors import (
@@ -48,8 +48,8 @@ if TYPE_CHECKING:
     from .wkt.google.protobuf.any_pb import Any as GenAny
 
 
-_TS_MIN = datetime(1, 1, 1, tzinfo=timezone.utc)
-_TS_MAX = datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+_TS_MIN = datetime(1, 1, 1, tzinfo=UTC)
+_TS_MAX = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
 
 # Strict RFC 3339 validation — datetime.fromisoformat is too permissive
 # (accepts lowercase 't', space separator, offsets without colons).

@@ -15,9 +15,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar, assert_never
 
-from typing_extensions import Buffer, assert_never
+from typing_extensions import Buffer
 
 from ._descriptors import (
     DescEnum,

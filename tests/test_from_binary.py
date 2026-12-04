@@ -14,10 +14,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, assert_never
 
 import pytest
-from typing_extensions import assert_never
 
 from protobuf import (
     DescEnum,

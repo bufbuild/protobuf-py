@@ -13,7 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 SECOND_AS_NANOS = 1_000_000_000
 """One second as nano seconds."""
@@ -36,7 +36,7 @@ TIMESTAMP_NANOS_MIN = TIMESTAMP_SECONDS_MIN * SECOND_AS_NANOS
 TIMESTAMP_NANOS_MAX = TIMESTAMP_SECONDS_MAX * SECOND_AS_NANOS + NANOS_PER_SECOND_MAX
 """Largest legal value for nanoseconds"""
 
-EPOCH_DATETIME = datetime(1970, 1, 1, tzinfo=timezone.utc)
+EPOCH_DATETIME = datetime(1970, 1, 1, tzinfo=UTC)
 """Epoch represented in datetime."""
 
 MICROSECOND_DELTA = timedelta(microseconds=1)

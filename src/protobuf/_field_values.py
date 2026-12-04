@@ -14,9 +14,7 @@
 from __future__ import annotations
 
 from math import copysign
-from typing import Any
-
-from typing_extensions import assert_never
+from typing import Any, assert_never
 
 from ._descriptors import (
     DescField,

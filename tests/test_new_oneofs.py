@@ -13,9 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
-from typing import Literal, TypeAlias
-
-from typing_extensions import assert_never
+from typing import Literal, TypeAlias, assert_never
 
 from protobuf import Message, Oneof
 from protobuf.wkt import Struct, Value
