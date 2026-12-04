@@ -828,13 +828,13 @@ dev = [
 dev-optional = [
     { name = "example" },
     { name = "example-plugin" },
-    { name = "googleapis-googleapis-bufbuild-py" },
     { name = "protobuf-py" },
     { name = "protoc-gen-py" },
     { name = "pydantic" },
 ]
 dev-required = [
     { name = "buf-bin" },
+    { name = "googleapis-googleapis-bufbuild-py" },
     { name = "hypothesis" },
     { name = "license-header" },
     { name = "poethepoet" },
@@ -859,6 +859,13 @@ dev-subprojects = [
 docs = [
     { name = "mkdocstrings-python" },
     { name = "zensical" },
+]
+test = [
+    { name = "googleapis-googleapis-bufbuild-py" },
+    { name = "hypothesis" },
+    { name = "pytest" },
+    { name = "pytest-benchmark" },
+    { name = "pytest-xdist" },
 ]
 
 [package.metadata]
@@ -895,13 +902,13 @@ dev = [
 dev-optional = [
     { name = "example", editable = "examples/protobuf" },
     { name = "example-plugin", editable = "examples/plugin" },
-    { name = "googleapis-googleapis-bufbuild-py", specifier = "==0.7.0.2.20261015202054+8ac61b9e5023", index = "https://buf.build/gen/python" },
     { name = "protobuf-py", editable = "packages/protobuf-py" },
     { name = "protoc-gen-py", editable = "packages/protoc-gen-py" },
     { name = "pydantic", specifier = "==2.14.4" },
 ]
 dev-required = [
     { name = "buf-bin", specifier = "==1.75.0" },
+    { name = "googleapis-googleapis-bufbuild-py", specifier = "==0.7.0.2.20261015202054+8ac61b9e5023", index = "https://buf.build/gen/python" },
     { name = "hypothesis", specifier = "==6.170.24" },
     { name = "license-header", specifier = "==0.0.1" },
     { name = "poethepoet", specifier = "==0.49.0" },
@@ -926,6 +933,13 @@ dev-subprojects = [
 docs = [
     { name = "mkdocstrings-python", specifier = "==2.0.11" },
     { name = "zensical", specifier = "==0.1.4" },
+]
+test = [
+    { name = "googleapis-googleapis-bufbuild-py", specifier = "==0.7.0.2.20261015202054+8ac61b9e5023", index = "https://buf.build/gen/python" },
+    { name = "hypothesis", specifier = "==6.170.24" },
+    { name = "pytest", specifier = "==9.2.0" },
+    { name = "pytest-benchmark", specifier = "==5.3.1" },
+    { name = "pytest-xdist", specifier = "==3.8.0" },
 ]
 
 [[package]]
