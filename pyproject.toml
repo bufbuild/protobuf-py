@@ -59,8 +59,6 @@ dev-required = [
   "ty==0.0.113",
 ]
 
-# Dependencies to run the tests that do not need protoc. They are pure Python so
-# scripts/check_wheels.py can install them on every platform we publish wheels for.
 test = [
   "googleapis-googleapis-bufbuild-py==0.7.0.2.20261015202054+8ac61b9e5023",
   "hypothesis==6.170.24",

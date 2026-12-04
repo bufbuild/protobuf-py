@@ -62,6 +62,13 @@ def check(wheel: Path, envs: Path) -> None:
     print(f"== {wheel.name} on Python {request}", flush=True)  # noqa: T201
     venv = envs / wheel.stem
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    # uv doesn't support automatically downloading Python with a +gil prefix for some reason.
+    # We install explicitly with +gil removed. We don't want to remove +gil from the venv
+    # command since it can pick gil or not. The inconsistency seems like a uv bug.
+    subprocess.run(  # noqa: S603
+        ["uv", "python", "install", "--no-bin", request.removesuffix("+gil")],  # noqa: S607
+        check=True,
+    )
     # The commands are built from this repository's own wheels and pyproject.
     subprocess.run(  # noqa: S603
         ["uv", "venv", "-q", "--python", request, str(venv)],  # noqa: S607
