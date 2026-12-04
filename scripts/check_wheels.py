@@ -98,6 +98,10 @@ def check(wheel: Path, envs: Path) -> None:
         env={**os.environ, "VIRTUAL_ENV": str(venv)},
     )
     ignored = [] if has_protoc else [f"--ignore={path}" for path in PROTOC_MODULES]
+    # protoc-runner's conformance runner is linked against glibc, so it cannot run on
+    # musl even though protoc-runner publishes the same wheel for both.
+    if "musllinux" in wheel.stem:
+        ignored.append("--ignore=tests/conformance")
     subprocess.run(  # noqa: S603
         [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", *ignored, "tests"],
         check=True,
