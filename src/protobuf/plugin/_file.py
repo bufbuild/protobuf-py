@@ -71,8 +71,10 @@ the second is the module itself for member imports.
 class File(Protocol):
     """A Python file that will have content generated based on the operations on this object."""
 
-    path: str
-    """The path of the file to generate, relative to the output directory."""
+    @property
+    def path(self) -> str:
+        """The path of the file to generate, relative to the output directory."""
+        ...
 
     def print(self, *args: object) -> None:
         """Add a line to the file.
@@ -254,6 +256,7 @@ class File(Protocol):
 
 class _File:
     if TYPE_CHECKING:
+        path: Final[str]
         module: Final[Module]
 
     def __init__(
@@ -342,14 +345,8 @@ class _File:
         self._in_doc = True
         # Build the opening line manually: the '"""' prefix must not
         # be escaped, but user-provided args must be.
-        self._elements.extend(
-            [
-                _INDENT * self._indent,
-                '"""',
-                *[self._to_el(arg) for arg in _flatten(args)],
-                "\n",
-            ]
-        )
+        summary = [self._to_el(arg) for arg in _flatten(args)]
+        self._elements.extend([_INDENT * self._indent, '"""', *summary, "\n"])
         count = len(self._elements)
         try:
             yield
@@ -358,6 +355,10 @@ class _File:
             if len(self._elements) == count:
                 # Nothing was printed inside the block — collapse to
                 # a single line: """Summary."""
+                last = self._elements[-2]
+                if summary and isinstance(last, str) and _ends_with_quote(last):
+                    # A trailing quote would run into the closing quotes.
+                    self._elements[-2] = f'{last[:-1]}\\"'
                 self._elements[-1] = '"""\n'
             else:
                 self._elements.extend([_INDENT * self._indent, '"""', "\n"])
@@ -450,7 +451,9 @@ class _File:
 
         self_segments = _module_segments(self.module)
         import_segments = _module_segments(ident.module)
-        if self_segments == import_segments:
+        # A DescFile ident is a module within its package, not a symbol of it,
+        # so a package's __init__.py still has to import it.
+        if self_segments == import_segments and not isinstance(ident._desc, DescFile):
             path = ""
         else:
             package_segments = (
@@ -744,6 +747,15 @@ def _flatten(args: Iterable[object]) -> Iterator[object]:
             yield from _flatten(arg)
         else:
             yield arg
+
+
+def _ends_with_quote(text: str) -> bool:
+    """Return True if escaped docstring text ends with an unescaped quote."""
+    if not text.endswith('"'):
+        return False
+    body = text[:-1]
+    backslashes = len(body) - len(body.rstrip("\\"))
+    return backslashes % 2 == 0
 
 
 def _is_relative(module: Module) -> bool:
