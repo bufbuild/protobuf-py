@@ -70,6 +70,9 @@ class Oneof(Generic[C_co, V_co]):  # noqa: PLW1641
     def __repr__(self) -> str:
         return f"Oneof(field={self.field!r}, value={self.value!r})"
 
+    def __reduce__(self) -> tuple[type[Oneof[C_co, V_co]], tuple[C_co, V_co]]:
+        return (type(self), (self.field, self.value))
+
 
 with suppress(ImportError):
     import protobuf_ext

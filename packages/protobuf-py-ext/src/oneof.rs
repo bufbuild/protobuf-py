@@ -1,4 +1,7 @@
-use pyo3::{Bound, Py, PyAny, PyResult, Python, pyclass, pymethods, types::PyAnyMethods as _};
+use pyo3::{
+    Bound, Py, PyAny, PyResult, Python, pyclass, pymethods,
+    types::{PyAnyMethods as _, PyType},
+};
 
 #[pyclass(module = "protobuf._oneof", frozen, generic)]
 pub(crate) struct Oneof {
@@ -34,6 +37,16 @@ impl Oneof {
             field = self.field.bind(py).repr()?,
             value = self.value.bind(py).repr()?,
         ))
+    }
+
+    // Implicitly adds support for copying and pickling too.
+    fn __reduce__(slf: &Bound<'_, Self>) -> (Py<PyType>, (Py<PyAny>, Py<PyAny>)) {
+        let py = slf.py();
+        let oneof = slf.get();
+        (
+            slf.get_type().unbind(),
+            (oneof.field.clone_ref(py), oneof.value.clone_ref(py)),
+        )
     }
 
     #[classattr]

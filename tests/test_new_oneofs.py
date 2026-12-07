@@ -13,11 +13,18 @@
 # limitations under the License.
 from __future__ import annotations
 
-from typing import Literal, TypeAlias, assert_never
+import copy
+import pickle
+from typing import TYPE_CHECKING, Literal, TypeAlias, assert_never
+
+import pytest
 
 from protobuf import Message, Oneof
 from protobuf.wkt import Struct, Value
 from tests.gen.messages_pb import MixedFields
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 # Type alias for pattern matching test
 StringOrInt: TypeAlias = Oneof[Literal["text"], str] | Oneof[Literal["number"], int]
@@ -39,6 +46,53 @@ def test_oneof_creation() -> None:
     msg_oneof = Oneof(field="profile", value={"name": "Bob"})
     assert msg_oneof.field == "profile"
     assert msg_oneof.value == {"name": "Bob"}
+
+
+@pytest.mark.parametrize("copy_func", [copy.copy, copy.deepcopy])
+def test_oneof_copy(copy_func: Callable[[Oneof[str, str]], Oneof[str, str]]) -> None:
+    oneof = Oneof(field="name", value="Alice")
+
+    copied = copy_func(oneof)
+    assert type(copied) is Oneof
+    assert copied == oneof
+
+
+def test_oneof_copy_shares_value() -> None:
+    value = MixedFields.Bar(value="a")
+
+    copied = copy.copy(Oneof(field="message_field", value=value))
+    assert copied.value is value
+
+
+def test_oneof_deepcopy_copies_value() -> None:
+    value = MixedFields.Bar(value="a")
+
+    copied = copy.deepcopy(Oneof(field="message_field", value=value))
+    assert copied.value == value
+    assert copied.value is not value
+
+
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+def test_oneof_pickle(protocol: int) -> None:
+    oneof = Oneof(field="name", value="Alice")
+
+    unpickled = pickle.loads(pickle.dumps(oneof, protocol))  # noqa: S301
+    assert type(unpickled) is Oneof
+    assert unpickled == oneof
+
+
+def test_oneof_pickle_message_value() -> None:
+    oneof = Oneof(field="message_field", value=MixedFields.Bar(value="a"))
+
+    unpickled = pickle.loads(pickle.dumps(oneof))  # noqa: S301
+    assert type(unpickled) is Oneof
+    assert unpickled == oneof
+
+
+def test_oneof_reduce() -> None:
+    """The reduced form is the same for every implementation, so a pickle loads with any."""
+    oneof = Oneof(field="name", value="Alice")
+    assert oneof.__reduce__() == (Oneof, ("name", "Alice"))
 
 
 def test_oneof_pattern_matching() -> None:

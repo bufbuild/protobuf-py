@@ -626,8 +626,8 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         """Get the associated DescMessage with this type."""
         return cls._desc
 
-    def __getstate__(self) -> object:
-        return self.to_binary()
+    def __reduce__(self) -> tuple[type[Self], tuple[()], bytes]:
+        return (type(self), (), self.to_binary())
 
     def __setstate__(self, state: object, /) -> None:
         if not isinstance(state, bytes):
