@@ -56,7 +56,7 @@ dev-required = [
   "pytest-cov==7.1.0",
   "ruff==0.17.6",
   "tombi==1.11.4",
-  "ty==0.0.115",
+  "ty==1.2.0",
 ]
 
 test = [
