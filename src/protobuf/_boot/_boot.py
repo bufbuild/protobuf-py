@@ -128,7 +128,7 @@ class Message(BaseMessage[FieldNamesT]):
                 self, key, value.default if isinstance(value, _Unset) else value
             )  # Bypasses Message's __setattr__ which requires a descriptor
 
-    def has_field(self, key: FieldNamesT) -> bool:
+    def has_field(self, key: FieldNamesT, /) -> bool:
         if (boot_unset := getattr(self, "_boot_unset", None)) is None:
             return super().has_field(key)
         # Bootstrap
