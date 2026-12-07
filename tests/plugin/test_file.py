@@ -21,7 +21,7 @@ import pytest
 
 from protobuf import ScalarType
 from protobuf.plugin import File, Ident, Module
-from protobuf.plugin._file import _File, write as gen_write
+from protobuf.plugin._file import write as gen_write
 from protobuf.wkt.google.protobuf import any_pb, timestamp_pb
 from protobuf.wkt.google.protobuf.compiler import plugin_pb
 
@@ -244,7 +244,7 @@ def test_relative_overlapping_package(
 
         x: Baz
         """,
-        _File(
+        File(
             path=path,
             module=self_mod,
             file_to_generate=frozenset(),
@@ -428,7 +428,7 @@ def test_type_only_imports() -> None:
 
 
 def test_type_checking_nested_raises() -> None:
-    g = _File(
+    g = File(
         path="test_pb.py",
         module=Module(".test_pb"),
         file_to_generate=frozenset(),
@@ -514,7 +514,7 @@ def test_before_imports_conflict() -> None:
     ],
 )
 def test_before_imports_context_raises(outer: str, match: str) -> None:
-    g = _File(
+    g = File(
         path="test_pb.py",
         module=Module(".test_pb"),
         file_to_generate=frozenset(),
@@ -531,7 +531,7 @@ def test_before_imports_context_raises(outer: str, match: str) -> None:
 
 
 def test_before_imports_type_only_raises() -> None:
-    g = _File(
+    g = File(
         path="test_pb.py",
         module=Module(".test_pb"),
         file_to_generate=frozenset(),
@@ -825,7 +825,7 @@ class TestDescriptorImports:
             def desc():
                 return _DESC
             """,
-            file=_File(
+            file=File(
                 path="test_pb.py",
                 module=Module.for_desc(desc, "_pb"),
                 file_to_generate=frozenset(),
@@ -894,7 +894,7 @@ class TestDescriptorImports:
                 any: Any
                 version: Version
             """,
-            file=_File(
+            file=File(
                 path="test_pb.py",
                 module=Module.for_desc(desc, "_pb"),
                 file_to_generate=frozenset(),
@@ -928,7 +928,7 @@ class TestDescriptorImports:
             class Bar(Message):
                 ts: Timestamp
             """,
-            file=_File(
+            file=File(
                 path="test_pb.py",
                 module=Module.for_desc(desc, "_pb"),
                 file_to_generate=frozenset(["google/protobuf/timestamp.proto"]),
@@ -969,7 +969,7 @@ class TestDescriptorImports:
                 ts: Timestamp
                 any: Any
             """,
-            file=_File(
+            file=File(
                 path="test_pb.py",
                 module=Module.for_desc(desc, "_pb"),
                 file_to_generate=frozenset(),
@@ -1003,7 +1003,7 @@ class TestDescriptorImports:
 
             x = 1
             """,
-            file=_File(
+            file=File(
                 path="test_pb.py",
                 module=Module.for_desc(desc, "_pb"),
                 file_to_generate=frozenset(),
@@ -1055,8 +1055,8 @@ class TestDescriptorImports:
         )["input.proto"]
 
 
-def _file(path: str = "test_pb.py", module: Module | None = None) -> _File:
-    return _File(
+def _file(path: str = "test_pb.py", module: Module | None = None) -> File:
+    return File(
         path=path,
         module=module or Module(".test_pb"),
         file_to_generate=frozenset(),
@@ -1067,7 +1067,7 @@ def _file(path: str = "test_pb.py", module: Module | None = None) -> _File:
 
 
 def _test_generated_file(
-    build: Callable[[File], None], expected: str, file: _File | None = None
+    build: Callable[[File], None], expected: str, file: File | None = None
 ) -> None:
     g = file or _file()
     build(g)

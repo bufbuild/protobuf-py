@@ -18,8 +18,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from protobuf.plugin import Ident, Module
-from protobuf.plugin._file import _File, write as gen_write
+from protobuf.plugin import File, Ident, Module
+from protobuf.plugin._file import write as gen_write
 from protobuf.plugin._map_imports import compile_map_imports, map_import_target
 
 if TYPE_CHECKING:
@@ -284,9 +284,9 @@ class TestFileMaps:
         )["input.proto"]
 
 
-def _file(desc: DescFile, mappings: dict[str, str]) -> _File:
+def _file(desc: DescFile, mappings: dict[str, str]) -> File:
     module = Module.for_desc(desc, "_pb")
-    return _File(
+    return File(
         path=f"{module.path.removeprefix('.').replace('.', '/')}.py",
         module=module,
         file_to_generate=frozenset(),
