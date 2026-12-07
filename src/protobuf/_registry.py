@@ -177,7 +177,7 @@ class Registry:
         msg = self._types.get(type_name)
         return msg if isinstance(msg, DescExtension) else None
 
-    def extensions_for(self, type_info: _MessageTypeInfo) -> list[DescExtension]:
+    def extensions_for(self, type_info: _MessageTypeInfo, /) -> list[DescExtension]:
         """Look up all extensions for a given message type.
 
         Args:

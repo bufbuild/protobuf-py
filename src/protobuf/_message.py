@@ -579,6 +579,7 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
     def from_json(
         cls,
         json: str | bytes | bytearray,
+        /,
         *,
         ignore_unknown_fields: bool = False,
         registry: Registry | None = None,
@@ -606,7 +607,9 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         return msg
 
     @classmethod
-    def from_binary(cls, data: Buffer, *, ignore_unknown_fields: bool = False) -> Self:
+    def from_binary(
+        cls, data: Buffer, /, *, ignore_unknown_fields: bool = False
+    ) -> Self:
         """Create a new message by parsing serialized binary data.
 
         To merge into an existing message, use [`merge_from_binary`][].
