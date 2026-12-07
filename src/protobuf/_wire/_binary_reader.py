@@ -252,7 +252,7 @@ class BinaryReader:
         """
         if depth > DEPTH_LIMIT:
             msg = f"exceeded maximum recursion depth {DEPTH_LIMIT} while skipping field {field_number}"
-            raise RecursionError(msg)
+            raise ValueError(msg)
         start = self._offset
         match wire_type:
             case WireType.VARINT:

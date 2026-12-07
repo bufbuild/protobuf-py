@@ -327,7 +327,7 @@ def _parses_as_message(data: bytes) -> bool:
             if tag.wire_type == WireType.EGROUP:
                 return False
             reader.skip(tag.wire_type, 0, field_number=tag.number)
-    except (ValueError, EOFError, RecursionError):
+    except (ValueError, EOFError):
         return False
     return reader.offset == len(data)
 
