@@ -82,8 +82,6 @@ jobs:
           version: "0.13.13"
           python-version: "3.14"
       - run: uv sync --locked
-      # Checking every supported protoc-gen-py release is slow, so pull requests
-      # only check the minimum supported one.
       - run: uv run poe test-compat ${{ github.event_name == 'pull_request' && 'min' || 'all' }}
 
   lint:
