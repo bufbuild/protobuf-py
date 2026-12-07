@@ -103,6 +103,8 @@ To omit them on serialize:
 data = user.to_binary(write_unknown_fields=False)
 ```
 
+Both options also discard [extensions](./extensions.md#how-extensions-are-stored), which are stored as unknown fields.
+
 For more information, see [Binary](./serialization.md#binary).
 
 ---

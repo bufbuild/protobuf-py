@@ -37,6 +37,8 @@ data = user.to_binary(write_unknown_fields=False)
 user = User.from_binary(data, ignore_unknown_fields=True)
 ```
 
+Extensions are stored as unknown fields, so these options also discard any [extensions](./extensions.md#how-extensions-are-stored) set on the message.
+
 ## JSON
 
 ```python
