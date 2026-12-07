@@ -30,7 +30,7 @@ Extensions are accessed through the same container protocol as regular fields, w
 
 ```python
 from gen.options_pb import ext_custom_option
-from protobuf.wkt import FieldOptions
+from protobuf.wkt.google.protobuf.descriptor_pb import FieldOptions
 
 opts = FieldOptions()
 
@@ -134,3 +134,5 @@ opts = FieldOptions.from_json(text, registry=registry)
 
 Extensions are stored in the message's unknown fields in their wire format and parsed on each access.
 This means importing a file that defines extensions has no side effects: there is no global registration step, and extensions from different files can never conflict.
+
+Because they share storage with unknown fields, extensions are also dropped by the options that discard unknown fields: `to_binary(write_unknown_fields=False)` omits them from the output, and `from_binary(..., ignore_unknown_fields=True)` (or `merge_from_binary`) never stores them.

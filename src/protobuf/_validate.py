@@ -61,8 +61,8 @@ def validate(message: Message, /, depth: int = 0) -> None:
 
     Raises:
         TypeError: If a field value has the wrong type.
-        OverflowError: If a numeric value is out of range.
-        ValueError: If an enum or oneof field has an invalid value.
+        ValueError: If a numeric value is out of range, or an enum or oneof
+            field has an invalid value.
         RecursionError: If message nesting exceeds the recursion limit.
     """
     if depth > DEPTH_LIMIT:
@@ -216,7 +216,7 @@ def _validate_int32(value: object) -> None:
         raise TypeError(msg)
     if not (INT32_MIN <= value < INT32_MAX):
         msg = f"value {value} out of range for int32"
-        raise OverflowError(msg)
+        raise ValueError(msg)
 
 
 def _validate_uint32(value: object) -> None:
@@ -225,7 +225,7 @@ def _validate_uint32(value: object) -> None:
         raise TypeError(msg)
     if not (0 <= value < UINT32_MAX):
         msg = f"value {value} out of range for uint32"
-        raise OverflowError(msg)
+        raise ValueError(msg)
 
 
 def _validate_int64(value: object) -> None:
@@ -234,7 +234,7 @@ def _validate_int64(value: object) -> None:
         raise TypeError(msg)
     if not (INT64_MIN <= value < INT64_MAX):
         msg = f"value {value} out of range for int64"
-        raise OverflowError(msg)
+        raise ValueError(msg)
 
 
 def _validate_uint64(value: object) -> None:
@@ -243,23 +243,30 @@ def _validate_uint64(value: object) -> None:
         raise TypeError(msg)
     if not (0 <= value < UINT64_MAX):
         msg = f"value {value} out of range for uint64"
-        raise OverflowError(msg)
+        raise ValueError(msg)
 
 
 def _validate_float32(value: object) -> None:
-    if not isinstance(value, (int, float)) or isinstance(value, bool):
-        msg = f"expected float, got {type(value)}"
-        raise TypeError(msg)
-    f = float(value)
+    f = _to_float(value)
     if math.isfinite(f) and not (FLOAT32_MIN <= f <= FLOAT32_MAX):
         msg = f"value {value} out of range for float"
-        raise OverflowError(msg)
+        raise ValueError(msg)
 
 
 def _validate_float64(value: object) -> None:
+    _to_float(value)
+
+
+def _to_float(value: object) -> float:
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         msg = f"expected float, got {type(value)}"
         raise TypeError(msg)
+    try:
+        return float(value)
+    except OverflowError:
+        # Only an int can be too large.
+        msg = "int too large to convert to float"
+        raise ValueError(msg) from None
 
 
 def _validate_string(value: object) -> None:

@@ -406,5 +406,9 @@ def merge_from_binary(
         message: The message instance to merge into.
         data: Serialized binary protobuf data. Must not be mutated during parsing.
         ignore_unknown_fields: If `True`, unknown fields in the binary data are silently discarded.
+            Extensions are stored as unknown fields, so they are discarded as well.
+
+    Raises:
+        ValueError: If the data is not valid binary protobuf for this message.
     """
     message._merge_from_binary(data, ignore_unknown_fields)

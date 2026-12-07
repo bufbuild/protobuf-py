@@ -310,7 +310,13 @@ impl FieldSerializer {
                 Self::write_single_scalar_value(*scalar_type, value, buffer)?;
             }
             FieldSerializerValue::Enum(e) => {
-                let value = value.extract::<i32>()?;
+                let value = value.extract::<i32>().map_err(|err| {
+                    if err.is_instance_of::<PyOverflowError>(py) {
+                        out_of_range(value, "enum")
+                    } else {
+                        err
+                    }
+                })?;
                 if !e.open && !e.values.contains_key(&value) {
                     return Err(PyValueError::new_err(format!(
                         "invalid enum value {value} for enum '{}'",
@@ -359,60 +365,72 @@ impl FieldSerializer {
         match scalar_type {
             ScalarType::Int32 => {
                 validate_is_int(value)?;
-                let value = value.extract::<i32>().map_err(|_| {
-                    PyOverflowError::new_err(format!("value {value} out of range for int32"))
-                })?;
+                let value = value
+                    .extract::<i32>()
+                    .map_err(|_| out_of_range(value, "int32"))?;
                 buffer.prepend_varint(value as u64);
             }
             ScalarType::Int64 => {
                 validate_is_int(value)?;
-                let value = value.extract::<i64>().map_err(|_| {
-                    PyOverflowError::new_err(format!("value {value} out of range for int64"))
-                })?;
+                let value = value
+                    .extract::<i64>()
+                    .map_err(|_| out_of_range(value, "int64"))?;
                 buffer.prepend_varint(value as u64);
             }
             ScalarType::Uint32 => {
                 validate_is_int(value)?;
-                let value = value.extract::<u32>().map_err(|_| {
-                    PyOverflowError::new_err(format!("value {value} out of range for uint32"))
-                })?;
+                let value = value
+                    .extract::<u32>()
+                    .map_err(|_| out_of_range(value, "uint32"))?;
                 buffer.prepend_varint(value as u64);
             }
             ScalarType::Uint64 => {
                 validate_is_int(value)?;
-                let value = value.extract::<u64>().map_err(|_| {
-                    PyOverflowError::new_err(format!("value {value} out of range for uint64"))
-                })?;
+                let value = value
+                    .extract::<u64>()
+                    .map_err(|_| out_of_range(value, "uint64"))?;
                 buffer.prepend_varint(value);
             }
             ScalarType::Sint32 => {
                 validate_is_int(value)?;
-                let value = value.extract::<i32>()?;
+                let value = value
+                    .extract::<i32>()
+                    .map_err(|_| out_of_range(value, "sint32"))?;
                 buffer.prepend_varint(encode_zigzag32(value) as u64);
             }
             ScalarType::Sint64 => {
                 validate_is_int(value)?;
-                let value = value.extract::<i64>()?;
+                let value = value
+                    .extract::<i64>()
+                    .map_err(|_| out_of_range(value, "sint64"))?;
                 buffer.prepend_varint(encode_zigzag64(value));
             }
             ScalarType::Fixed32 => {
                 validate_is_int(value)?;
-                let value = value.extract::<u32>()?;
+                let value = value
+                    .extract::<u32>()
+                    .map_err(|_| out_of_range(value, "fixed32"))?;
                 buffer.prepend_slice(&value.to_le_bytes());
             }
             ScalarType::Fixed64 => {
                 validate_is_int(value)?;
-                let value = value.extract::<u64>()?;
+                let value = value
+                    .extract::<u64>()
+                    .map_err(|_| out_of_range(value, "fixed64"))?;
                 buffer.prepend_slice(&value.to_le_bytes());
             }
             ScalarType::Sfixed32 => {
                 validate_is_int(value)?;
-                let value = value.extract::<i32>()?;
+                let value = value
+                    .extract::<i32>()
+                    .map_err(|_| out_of_range(value, "sfixed32"))?;
                 buffer.prepend_slice(&value.to_le_bytes());
             }
             ScalarType::Sfixed64 => {
                 validate_is_int(value)?;
-                let value = value.extract::<i64>()?;
+                let value = value
+                    .extract::<i64>()
+                    .map_err(|_| out_of_range(value, "sfixed64"))?;
                 buffer.prepend_slice(&value.to_le_bytes());
             }
             ScalarType::Bool => {
@@ -426,19 +444,15 @@ impl FieldSerializer {
                 buffer.prepend_u8(u8::from(value));
             }
             ScalarType::Float => {
-                validate_is_float(value)?;
-                let value_f64 = value.extract::<f64>()?;
+                let value_f64 = extract_float(value)?;
                 let value_f32 = value_f64 as f32;
                 if value_f32.is_infinite() && !value_f64.is_infinite() {
-                    return Err(PyOverflowError::new_err(format!(
-                        "value {value_f64} out of range for float32"
-                    )));
+                    return Err(out_of_range(value, "float"));
                 }
                 buffer.prepend_slice(&value_f32.to_le_bytes());
             }
             ScalarType::Double => {
-                validate_is_float(value)?;
-                let value = value.extract::<f64>()?;
+                let value = extract_float(value)?;
                 buffer.prepend_slice(&value.to_le_bytes());
             }
             ScalarType::String => {
@@ -466,7 +480,7 @@ impl FieldSerializer {
             return match &self.value {
                 FieldSerializerValue::Scalar(scalar_type) => match scalar_type {
                     ScalarType::Double | ScalarType::Float => {
-                        let value = value.extract::<f64>()?;
+                        let value = extract_float(value)?;
                         Ok(value == 0.0 && value.is_sign_positive())
                     }
                     _ => Ok(!(value.is_truthy()?)),
@@ -762,11 +776,18 @@ fn validate_is_int(value: &Bound<'_, PyAny>) -> PyResult<()> {
     Ok(())
 }
 
-/// Validates that a Python value is a float.
-fn validate_is_float(value: &Bound<'_, PyAny>) -> PyResult<()> {
-    value
-        // Extract instead of exact type-cast so ints are also handled
-        .extract::<f64>()
-        .map_err(|_| PyTypeError::new_err(format!("expected float, got {}", value.get_type())))?;
-    Ok(())
+/// Extracts a float field value, also accepting ints.
+fn extract_float(value: &Bound<'_, PyAny>) -> PyResult<f64> {
+    value.extract::<f64>().map_err(|err| {
+        if err.is_instance_of::<PyOverflowError>(value.py()) {
+            PyValueError::new_err("int too large to convert to float")
+        } else {
+            PyTypeError::new_err(format!("expected float, got {}", value.get_type()))
+        }
+    })
+}
+
+/// The error for an int or float outside the range of its field type.
+fn out_of_range(value: &Bound<'_, PyAny>, ty: &str) -> PyErr {
+    PyValueError::new_err(format!("value {value} out of range for {ty}"))
 }

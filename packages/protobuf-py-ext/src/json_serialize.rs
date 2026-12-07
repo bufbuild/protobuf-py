@@ -271,7 +271,7 @@ pub(crate) fn read_int64_attr(
     require_int(&value)?;
     value
         .extract::<i64>()
-        .map_err(|_| overflow_value(&value, "int64"))
+        .map_err(|_| out_of_range(&value, "int64"))
 }
 
 /// Reads a WKT int32 field with validation.
@@ -378,7 +378,7 @@ pub(crate) fn write_scalar_json<S: JsonSink>(
             require_int(value)?;
             let v = value
                 .extract::<i64>()
-                .map_err(|_| overflow_value(value, "int64"))?;
+                .map_err(|_| out_of_range(value, "int64"))?;
             let mut buf = itoa::Buffer::new();
             sink.str(buf.format(v))
         }
@@ -386,14 +386,14 @@ pub(crate) fn write_scalar_json<S: JsonSink>(
             require_int(value)?;
             let v = value
                 .extract::<u64>()
-                .map_err(|_| overflow_value(value, "uint64"))?;
+                .map_err(|_| out_of_range(value, "uint64"))?;
             let mut buf = itoa::Buffer::new();
             sink.str(buf.format(v))
         }
         ScalarType::Float => {
             let f = require_float(value)?;
             if f.is_finite() && !(FLOAT32_MIN..=FLOAT32_MAX).contains(&f) {
-                return Err(overflow_value(value, "float"));
+                return Err(out_of_range(value, "float"));
             }
             write_double(value, f, sink)
         }
@@ -454,15 +454,19 @@ fn require_float(value: &Bound<'_, PyAny>) -> PyResult<f64> {
     if value.is_instance_of::<PyBool>() {
         return Err(type_got("expected float", value));
     }
-    value
-        .extract::<f64>()
-        .map_err(|_| type_got("expected float", value))
+    value.extract::<f64>().map_err(|err| {
+        if err.is_instance_of::<PyOverflowError>(value.py()) {
+            PyValueError::new_err("int too large to convert to float")
+        } else {
+            type_got("expected float", value)
+        }
+    })
 }
 
 fn extract_ranged(value: &Bound<'_, PyAny>, min: i64, max: i64, ty: &str) -> PyResult<i64> {
     match value.extract::<i64>() {
         Ok(v) if v >= min && v < max => Ok(v),
-        _ => Err(overflow_value(value, ty)),
+        _ => Err(out_of_range(value, ty)),
     }
 }
 
@@ -480,9 +484,9 @@ fn type_got(prefix: &str, value: &Bound<'_, PyAny>) -> PyErr {
     PyTypeError::new_err(format!("{prefix}, got {}", value.get_type()))
 }
 
-fn overflow_value(value: &Bound<'_, PyAny>, ty: &str) -> PyErr {
+fn out_of_range(value: &Bound<'_, PyAny>, ty: &str) -> PyErr {
     match value.str() {
-        Ok(s) => PyOverflowError::new_err(format!("value {s} out of range for {ty}")),
+        Ok(s) => PyValueError::new_err(format!("value {s} out of range for {ty}")),
         Err(err) => err,
     }
 }

@@ -136,7 +136,6 @@ True
 - `Empty`: a message with no fields, used as a placeholder response type in RPC services.
 - Wrapper types (`BoolValue`, `StringValue`, `Int32Value`, etc.): regular messages that box a scalar to distinguish "not set" from the zero value. Prefer `optional` fields in new schemas instead.
 - `FileDescriptorSet`: a collection of file descriptors; its `to_registry()` method is the entry point for dynamic messaging.
-- Descriptor types (`FileDescriptorProto`, `DescriptorProto`, etc.): the Protobuf descriptor model itself, used for reflection.
-- Compiler plugin types (`CodeGeneratorRequest`, `CodeGeneratorResponse`): used when [writing plugins](./api/plugin.md).
+- `FileDescriptorProto`: the Protobuf descriptor of a single `.proto` file, used for reflection.
 
 See the [API reference](./api/wkt.md) for the complete list.
