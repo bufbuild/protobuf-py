@@ -57,7 +57,7 @@ print(same.to_json())
 
 **No global descriptor pool.** Types live in explicit [`Registry`](./reflection/registry.md) instances. Two copies of the same `.proto` no longer fight over a process-wide singleton.
 
-**Zero dependencies.** The whole thing runs on Python 3.10+.
+**Zero dependencies.** The whole thing runs on Python 3.11+.
 
 [Get started](./getting-started/installation.md)
 

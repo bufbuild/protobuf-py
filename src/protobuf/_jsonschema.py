@@ -18,9 +18,7 @@ from collections.abc import Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from textwrap import dedent
-from typing import TYPE_CHECKING, Any, TypeAlias
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, Any, TypeAlias, assert_never
 
 from ._descriptors import (
     DescEnum,

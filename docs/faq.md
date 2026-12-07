@@ -143,7 +143,7 @@ hope over time the ecosystem around protobuf-py grows to where this is not an is
 
 ## What are the compatibility guarantees?
 
-Python 3.10 and later versions are supported as long as they are [maintained by CPython](https://devguide.python.org/versions/).
+Python 3.11 and later versions are supported as long as they are [maintained by CPython](https://devguide.python.org/versions/).
 
 Versioning follows [semantic versioning](https://semver.org/), with a major version increase accompanying breaking changes
 and other features introduced with minor version increases. Patch version increases only contain bugfixes.

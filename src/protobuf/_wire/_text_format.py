@@ -14,8 +14,7 @@
 from __future__ import annotations
 
 import re
-
-from typing_extensions import assert_never
+from typing import assert_never
 
 from protobuf._descriptors import DescEnum, ScalarType
 

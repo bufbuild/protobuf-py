@@ -14,9 +14,7 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Any
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, Any, assert_never
 
 from ._descriptors import (
     DescEnum,
@@ -29,8 +27,8 @@ from ._descriptors import (
     DescFieldValueScalar,
     DescMessage,
     DescOneof,
+    FieldPresence,
     ScalarType,
-    SupportedFieldPresence,
 )
 from ._oneof import Oneof
 from ._wire._binary_reader import DEPTH_LIMIT
@@ -80,7 +78,7 @@ def validate(message: Message, /, depth: int = 0) -> None:
                 _validate_oneof(member, value, depth)
             continue
         if not message._contains_member(member):
-            if member.presence == SupportedFieldPresence.LEGACY_REQUIRED:
+            if member.presence == FieldPresence.LEGACY_REQUIRED:
                 msg = f"cannot encode {member}: required field not set"
                 raise ValueError(msg)
             continue

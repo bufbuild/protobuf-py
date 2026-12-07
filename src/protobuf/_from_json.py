@@ -19,9 +19,7 @@ import re
 from base64 import b64decode
 from dataclasses import dataclass, replace
 from json import JSONDecodeError, loads
-from typing import TYPE_CHECKING, Literal, NoReturn, TypeVar, cast
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, Literal, NoReturn, TypeVar, assert_never, cast
 
 from ._descriptors import (
     DescEnum,

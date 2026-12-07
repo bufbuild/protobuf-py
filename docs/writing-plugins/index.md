@@ -20,7 +20,9 @@ def generate(schema: Schema) -> None:
         f = schema.generate_file(desc, "_hello.py")
         f.preamble(desc)
         f.print(
-            'print(f"Hello! Here is your descriptor:\\n{', desc, '.proto.to_json()}")'
+            'print(f"Hello! Here is your descriptor:\\n{',
+            desc,
+            '.desc().proto.to_json()}")',
         )
 
 
@@ -75,7 +77,7 @@ from __future__ import annotations
 from . import example_pb
 
 
-print(f"Hello! Here is your descriptor:\n{example_pb.proto.to_json()}")
+print(f"Hello! Here is your descriptor:\n{example_pb.desc().proto.to_json()}")
 ```
 
 The framework automatically imports `example_pb` because `desc` was passed directly to `f.print()`.

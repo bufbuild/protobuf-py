@@ -15,10 +15,9 @@ from __future__ import annotations
 
 import copy
 import pickle
-from typing import TYPE_CHECKING, Literal, TypeAlias
+from typing import TYPE_CHECKING, Literal, TypeAlias, assert_never
 
 import pytest
-from typing_extensions import assert_never
 
 from protobuf import Message, Oneof
 from protobuf.wkt import Struct, Value

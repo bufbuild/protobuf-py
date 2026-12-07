@@ -13,9 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypeVar, final
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, TypeVar, assert_never, final
 
 from ._descriptors import DescEnum, DescExtension, DescFile, DescMessage, DescService
 from ._extension import Extension

@@ -206,7 +206,10 @@ class TestEditionBounds:
             _PROTO3_FILES,
             files_to_generate=["input.proto"],
         )
-        assert "input.proto has edition 999" in resp.error
+        assert (
+            "input.proto has edition PROTO3, which is outside the supported range PROTO2 to PROTO2"
+            in resp.error
+        )
 
     def test_proto2_rejected_when_min_is_proto3(self, protoc: Protoc) -> None:
         resp = protoc.run_plugin(
@@ -218,7 +221,10 @@ class TestEditionBounds:
             _PROTO2_FILES,
             files_to_generate=["input.proto"],
         )
-        assert "input.proto has edition 998" in resp.error
+        assert (
+            "input.proto has edition PROTO2, which is outside the supported range PROTO3 to PROTO3"
+            in resp.error
+        )
 
     def test_dep_outside_range_is_not_checked(self, protoc: Protoc) -> None:
         """Only files_to_generate are checked, not transitive deps."""
