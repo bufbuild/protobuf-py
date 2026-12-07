@@ -75,6 +75,8 @@ def build_conformance_runner() -> Path:
         # Avoid Xcode requirement
         bazel_cmd.append("--repo_env=BAZEL_NO_APPLE_CPP_TOOLCHAIN=1")
         bazel_cmd.append("--macos_minimum_os=12.0")
+    elif sys.platform == "linux":
+        bazel_cmd.append("--features=fully_static_link")
     subprocess.run(bazel_cmd, cwd=repo_dir, check=True)  # noqa: S603
 
     shutil.copy2(
