@@ -14,7 +14,6 @@
 from __future__ import annotations
 
 import enum
-import sys
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -159,43 +158,42 @@ class TestLiteral:
             parse_options(TestLiteral.Options, "target=rust")
 
 
-if sys.version_info >= (3, 11):
+class TestStrEnum:
+    @dataclass
+    class Options:
+        class Color(enum.StrEnum):
+            RED = "crimson"
+            GREEN = "lime"
+            BLUE = "azure"
 
-    class TestStrEnum:
-        @dataclass
-        class Options:
-            class Color(enum.StrEnum):
-                RED = "crimson"
-                GREEN = "lime"
-                BLUE = "azure"
+        color: Color = Color.RED
 
-            color: Color = Color.RED
+    @pytest.mark.parametrize(
+        ("parameter", "expected"),
+        [
+            ("color=red", Options(color=Options.Color.RED)),
+            ("color=RED", Options(color=Options.Color.RED)),
+            ("color=crimson", Options(color=Options.Color.RED)),
+            ("color=CRIMSON", Options(color=Options.Color.RED)),
+            ("color=GREEN", Options(color=Options.Color.GREEN)),
+            ("color=lime", Options(color=Options.Color.GREEN)),
+        ],
+    )
+    def test_valid(self, parameter: str, expected: Options) -> None:
+        result, unknown = parse_options(TestStrEnum.Options, parameter)
+        assert unknown == ""
+        assert result == expected
 
-        @pytest.mark.parametrize(
-            ("parameter", "expected"),
-            [
-                ("color=red", Options(color=Options.Color.RED)),
-                ("color=RED", Options(color=Options.Color.RED)),
-                ("color=crimson", Options(color=Options.Color.RED)),
-                ("color=CRIMSON", Options(color=Options.Color.RED)),
-                ("color=GREEN", Options(color=Options.Color.GREEN)),
-                ("color=lime", Options(color=Options.Color.GREEN)),
-            ],
-        )
-        def test_valid(self, parameter: str, expected: Options) -> None:
-            result, unknown = parse_options(TestStrEnum.Options, parameter)
-            assert unknown == ""
-            assert result == expected
-
-        def test_invalid(self) -> None:
-            with pytest.raises(ValueError, match="not a valid Color"):
-                parse_options(TestStrEnum.Options, "color=yellow")
+    def test_invalid(self) -> None:
+        with pytest.raises(ValueError, match="not a valid Color"):
+            parse_options(TestStrEnum.Options, "color=yellow")
 
 
 class TestLegacyStrEnum:
     @dataclass
     class Options:
-        class Color(str, enum.Enum):
+        # The pre-StrEnum spelling, which options keep supporting.
+        class Color(str, enum.Enum):  # noqa: UP042
             RED = "crimson"
             GREEN = "lime"
             BLUE = "azure"

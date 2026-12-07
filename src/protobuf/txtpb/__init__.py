@@ -93,8 +93,6 @@ def message_from_text(
         ValueError: If the text cannot be parsed into the message. This
             includes encountering an unknown field, unless
             ignore_unknown_fields is set.
-        RecursionError: If messages are nested deeper than the supported
-            limit.
     """
     message = message_type()
     merge_from_text(

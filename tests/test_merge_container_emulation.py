@@ -32,6 +32,7 @@ from protobuf._wire import BinaryWriter, WireType
 from tests.gen.enums_pb import Color
 from tests.gen.example_pb import User
 from tests.gen.messages_pb import ImplicitFields, MixedFields
+from tests.gen.scalars_pb import Scalars
 
 T = TypeVar("T", bound=Message)
 
@@ -249,3 +250,28 @@ def test_unknown_fields_ignored(merge: MergeFunc) -> None:
     msg = MixedFields()
     merge(msg, MixedFields.from_binary(unknown_data), ignore_unknown_fields=True)
     assert msg._unknown_fields is None or 99 not in msg._unknown_fields
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        pytest.param(Scalars(), id="empty"),
+        pytest.param(Scalars(int32_field=1), id="fields"),
+    ],
+)
+def test_merge_from_other_message_type(source: Message) -> None:
+    msg = MixedFields(explicit_field=1)
+    with pytest.raises(
+        TypeError,
+        match="invalid source message type, expected MixedFields, got Scalars",
+    ):
+        merge_from(msg, source)
+    assert msg == MixedFields(explicit_field=1)
+
+
+@pytest.mark.parametrize("source", [None, 5, b""])
+def test_merge_from_not_a_message(source: object) -> None:
+    msg = MixedFields(explicit_field=1)
+    with pytest.raises(TypeError):
+        merge_from(msg, source)  # pyright: ignore[reportArgumentType]  # ty: ignore[invalid-argument-type]
+    assert msg == MixedFields(explicit_field=1)

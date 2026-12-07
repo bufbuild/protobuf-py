@@ -14,10 +14,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, assert_never
 
 import pytest
-from typing_extensions import assert_never
 
 from protobuf import (
     DescEnum,
@@ -326,8 +325,7 @@ def test_exceed_recursion_limit(wrap_field: Callable[[bytes], bytes]) -> None:
     # allowed message and wrap it in one more level of raw bytes.
     data = wrap_field(generate_recursive(100).to_binary())
     with pytest.raises(
-        RecursionError,
-        match="exceeded maximum recursion depth 100 while parsing message",
+        ValueError, match="exceeded maximum recursion depth 100 while parsing message"
     ):
         Recursive.from_binary(data)
 
@@ -348,8 +346,7 @@ def test_known_group_recursion_limit() -> None:
     data = w.finish()
 
     with pytest.raises(
-        RecursionError,
-        match="exceeded maximum recursion depth 100 while parsing message",
+        ValueError, match="exceeded maximum recursion depth 100 while parsing message"
     ):
         DelimitedEncoding.from_binary(data)
 
@@ -369,8 +366,7 @@ def test_unknown_skipped_group_exceeds_recursion_limit() -> None:
 
     data = start_group_tag * 101 + end_group_tag * 101
     with pytest.raises(
-        RecursionError,
-        match="exceeded maximum recursion depth 100 while skipping field 4",
+        ValueError, match="exceeded maximum recursion depth 100 while skipping field 4"
     ):
         Recursive.from_binary(data)
 

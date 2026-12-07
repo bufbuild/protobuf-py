@@ -597,9 +597,7 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
 
         Raises:
             json.JSONDecodeError: If json_source is not valid JSON.
-            TypeError: If the JSON structure does not match expected types.
-            ValueError: If a google.protobuf.Any or an extension cannot be resolved
-                through the registry.
+            ValueError: If the JSON cannot be parsed as the Protobuf message.
         """
         msg = cls()
         msg._merge_from_json(
@@ -626,8 +624,8 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         """Get the associated DescMessage with this type."""
         return cls._desc
 
-    def __getstate__(self) -> object:
-        return self.to_binary()
+    def __reduce__(self) -> tuple[type[Self], tuple[()], bytes]:
+        return (type(self), (), self.to_binary())
 
     def __setstate__(self, state: object, /) -> None:
         if not isinstance(state, bytes):
@@ -693,6 +691,9 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         _read_message(self, json_value, opts)
 
     def _merge_from(self: Self, source: Self, ignore_unknown_fields: bool) -> None:  # noqa: FBT001
+        if not isinstance(source, type(self)):
+            msg = f"invalid source message type, expected {type(self).__qualname__}, got {type(source).__qualname__}"
+            raise TypeError(msg)
         for field in source:
             match field_value := field.value:
                 case DescFieldValueMessage():

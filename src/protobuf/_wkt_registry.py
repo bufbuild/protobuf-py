@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, TypeAlias, cast
 
 from ._descriptors import (
@@ -48,8 +48,8 @@ if TYPE_CHECKING:
     from .wkt.google.protobuf.any_pb import Any as GenAny
 
 
-_TS_MIN = datetime(1, 1, 1, tzinfo=timezone.utc)
-_TS_MAX = datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+_TS_MIN = datetime(1, 1, 1, tzinfo=UTC)
+_TS_MAX = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
 
 # Strict RFC 3339 validation — datetime.fromisoformat is too permissive
 # (accepts lowercase 't', space separator, offsets without colons).
@@ -61,6 +61,11 @@ _TIMESTAMP_RE = re.compile(
 
 # The fractional part may be empty (`"5.s"`).
 _DURATION_RE = re.compile(r"^(-?[0-9]+)(?:\.([0-9]{0,9}))?s$")
+
+
+def decode_error(type_name: str, json: JsonValue) -> ValueError:
+    """Returns the error for JSON that does not decode to the message."""
+    return ValueError(f"cannot decode {type_name} from JSON: {json}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,8 +107,7 @@ class WktTimestamp:
 
         value = cast("Timestamp", msg)
         if not isinstance(json, str):
-            err = f"cannot decode {value._desc.type_name} from JSON: {json}"
-            raise TypeError(err)
+            raise decode_error(value._desc.type_name, json)
         matches = _TIMESTAMP_RE.match(json)
         if not matches:
             err = f"cannot decode {value._desc.type_name} from JSON: invalid RFC 3339 string"
@@ -171,16 +175,13 @@ class WktDuration:
 
         value = cast("Duration", msg)
         if not isinstance(json, str):
-            err = f"cannot decode {value._desc.type_name} from JSON: {json}"
-            raise TypeError(err)
+            raise decode_error(value._desc.type_name, json)
         duration_match = _DURATION_RE.match(json)
         if not duration_match:
-            err = f"cannot decode {value._desc.type_name} from JSON: {json}"
-            raise ValueError(err)
+            raise decode_error(value._desc.type_name, json)
         seconds = int(duration_match[1])
         if seconds > DURATION_SECONDS_MAX or seconds < -DURATION_SECONDS_MAX:
-            err = f"cannot decode {value._desc.type_name} from JSON: {json}"
-            raise ValueError(err)
+            raise decode_error(value._desc.type_name, json)
         nanos = 0
         if duration_match[2]:
             nanos = int(duration_match[2] + "0" * (9 - len(duration_match[2])))
@@ -231,8 +232,7 @@ class WktAny:
 
         value = cast("Any", msg)
         if not isinstance(json, dict):
-            err = f"cannot decode {Any._desc.type_name} from JSON: {json}"
-            raise TypeError(err)
+            raise decode_error(Any._desc.type_name, json)
         if not json:
             return True
         type_url = json.get("@type")
@@ -298,8 +298,7 @@ class WktFieldMask:
 
         value = cast("FieldMask", msg)
         if not isinstance(json, str):
-            err = f"cannot decode {value._desc.type_name} from JSON: {json}"
-            raise TypeError(err)
+            raise decode_error(value._desc.type_name, json)
         if not json:
             return True
         for path in json.split(","):
