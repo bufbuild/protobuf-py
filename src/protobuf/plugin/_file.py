@@ -133,7 +133,7 @@ class File:
             return
         self._elements.extend([_INDENT * self._indent, *elements, "\n"])
 
-    def ident(self, name: str, *, type_only: bool = False) -> Ident:
+    def ident(self, name: str, /, *, type_only: bool = False) -> Ident:
         """Return an identifier scoped to this file's module.
 
         Args:
@@ -251,7 +251,7 @@ class File:
             self._elements, self._pre_elements = self._pre_elements, self._elements
             self._before_imports = False
 
-    def preamble(self, desc: DescFile) -> None:
+    def preamble(self, desc: DescFile, /) -> None:
         """Add a `DO NOT EDIT` preamble derived from `desc`.
 
         Args:
