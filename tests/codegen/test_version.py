@@ -17,15 +17,15 @@ import pytest
 
 from protobuf import __version__
 from protobuf._codegen import _version
-from protobuf._codegen._version import _convert_version, check_version
+from protobuf._codegen._version import check_version, convert_version, format_version
 
 
 @pytest.fixture
 def runtime_version(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pins the runtime to 1.4.0 with a minimum codegen version of 1.0.0."""
     monkeypatch.setattr(_version, "__version__", "1.4.0")
-    monkeypatch.setattr(_version, "_version_tuple", _convert_version("1.4.0"))
-    monkeypatch.setattr(_version, "_min_codegen_version", _convert_version("1.0.0"))
+    monkeypatch.setattr(_version, "version_tuple", convert_version("1.4.0"))
+    monkeypatch.setattr(_version, "min_codegen_version", convert_version("1.0.0"))
 
 
 class TestConvertVersion:
@@ -39,7 +39,7 @@ class TestConvertVersion:
         ],
     )
     def test_convert(self, version: str, expected: tuple[int, ...]) -> None:
-        assert _convert_version(version) == expected
+        assert convert_version(version) == expected
 
     @pytest.mark.parametrize(
         "version",
@@ -59,7 +59,11 @@ class TestConvertVersion:
     )
     def test_unsupported(self, version: str) -> None:
         with pytest.raises(ValueError, match="unsupported version format"):
-            _convert_version(version)
+            convert_version(version)
+
+    @pytest.mark.parametrize("version", ["1.2.3", "0.7.0", "1.2.3rc1", "10.20.30rc40"])
+    def test_format_roundtrip(self, version: str) -> None:
+        assert format_version(convert_version(version)) == version
 
     def test_ordering(self) -> None:
         versions = [
@@ -71,7 +75,7 @@ class TestConvertVersion:
             "1.0.0rc1",
             "2.0.0rc1",
         ]
-        assert sorted(versions, key=_convert_version) == [
+        assert sorted(versions, key=convert_version) == [
             "0.9.9",
             "1.0.0rc1",
             "1.0.0rc2",
@@ -125,7 +129,7 @@ class TestCheckVersion:
     def test_older_than_minimum(self, codegen_version: str) -> None:
         with pytest.raises(
             RuntimeError,
-            match=rf"codegen version {codegen_version} is older than the minimum required version",
+            match=rf"codegen version {codegen_version} is older than the minimum required version 1\.0\.0\. Update protoc-gen-py\.$",
         ):
             check_version(codegen_version)
 
@@ -138,8 +142,8 @@ class TestRuntimeRc:
     @pytest.fixture(autouse=True)
     def runtime_rc_version(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(_version, "__version__", "1.4.0rc1")
-        monkeypatch.setattr(_version, "_version_tuple", _convert_version("1.4.0rc1"))
-        monkeypatch.setattr(_version, "_min_codegen_version", _convert_version("1.0.0"))
+        monkeypatch.setattr(_version, "version_tuple", convert_version("1.4.0rc1"))
+        monkeypatch.setattr(_version, "min_codegen_version", convert_version("1.0.0"))
 
     @pytest.mark.parametrize(
         "codegen_version",
@@ -168,7 +172,7 @@ class TestRuntimeRc:
 
 def test_minimum_rc_is_older_than_minimum() -> None:
     """An rc of the minimum version is older than the minimum, whatever it is."""
-    major, minor, patch, *_ = _version._min_codegen_version
+    major, minor, patch, *_ = _version.min_codegen_version
     with pytest.raises(
         RuntimeError, match="is older than the minimum required version"
     ):

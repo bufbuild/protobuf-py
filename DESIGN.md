@@ -167,7 +167,8 @@ The old one keeps working and is removed only in a major release.
 
 **Breaking previously generated code is a breaking change, even if every other test passes.**
 
-For every release in the major version whose generator output changed, its generated code must be kept as a test fixture and smoke-tested: import, construct, serialize, reflect.
+CI regenerates test fixtures with every released minor version corresponding to a major version and runs lints and tests
+to verify they still work. Any tests that require newer codegen features are explicitly skipped.
 
 ## Plugin Framework
 
