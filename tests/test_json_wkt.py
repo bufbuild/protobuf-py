@@ -14,7 +14,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -41,6 +41,9 @@ from protobuf.wkt import (
     Value,
 )
 from tests.gen.scalars_pb import Scalars
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 @pytest.mark.parametrize(
@@ -555,6 +558,42 @@ def test_from_json_deep_nesting_within_limit(
     assert message_type.from_json(json_str) == message_from_json_value(
         message_type, json.loads(json_str)
     )
+
+
+def _nested_lists(depth: int) -> str:
+    return "[" * depth + "]" * depth
+
+
+def _nested_objects(depth: int) -> str:
+    return '{"a":' * depth + "1" + "}" * depth
+
+
+@pytest.mark.parametrize(
+    ("message_type", "nested", "max_depth"),
+    [
+        pytest.param(Value, _nested_lists, 50, id="Value-lists"),
+        pytest.param(Value, _nested_objects, 50, id="Value-objects"),
+        pytest.param(ListValue, _nested_lists, 51, id="ListValue"),
+        pytest.param(Struct, _nested_objects, 50, id="Struct"),
+    ],
+)
+def test_from_json_recursion_limit(
+    message_type: type[Message], nested: Callable[[int], str], max_depth: int
+) -> None:
+    msg = message_type.from_json(nested(max_depth))
+    assert message_from_json_value(message_type, json.loads(nested(max_depth))) == msg
+    assert type(msg).from_json(msg.to_json()) == msg
+    assert type(msg).from_binary(msg.to_binary()) == msg
+
+    too_deep = nested(max_depth + 1)
+    with pytest.raises(
+        ValueError, match="exceeded maximum recursion depth 100 while parsing message"
+    ):
+        message_type.from_json(too_deep)
+    with pytest.raises(
+        ValueError, match="exceeded maximum recursion depth 100 while parsing message"
+    ):
+        message_from_json_value(message_type, json.loads(too_deep))
 
 
 @pytest.mark.parametrize(

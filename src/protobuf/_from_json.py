@@ -178,11 +178,10 @@ def _has_surrogate(value: JsonValue) -> bool:
 
 
 def _enter_message(opts: FromJsonOptions) -> FromJsonOptions:
-    opts = replace(opts, depth=opts.depth + 1)
     if opts.depth > DEPTH_LIMIT:
         msg = f"exceeded maximum recursion depth {DEPTH_LIMIT} while parsing message"
         raise ValueError(msg)
-    return opts
+    return replace(opts, depth=opts.depth + 1)
 
 
 def merge_from_json(
@@ -731,13 +730,16 @@ def _struct_from_json(
 ) -> None:
     if not isinstance(json, dict):
         raise decode_error(msg._desc.type_name, json)
+    if not json:
+        return
     value_desc = fields_desc.value
     assert isinstance(value_desc, DescMessage)  # noqa: S101
     value_wkt = match_wkt(value_desc)
     assert isinstance(value_wkt, WktValue)  # noqa: S101
+    value_opts = _enter_message(opts)
     for k, v in _object_items(json):
         val = cast("Value", value_desc.type())
-        _value_from_json(val, v, opts, value_wkt)
+        _value_from_json(val, v, value_opts, value_wkt)
         msg.fields[k] = val
 
 
@@ -749,26 +751,20 @@ def _list_value_from_json(
 ) -> None:
     if not isinstance(json, list):
         raise decode_error(msg._desc.type_name, json)
+    if not json:
+        return
     element_desc = values_desc.element
     assert isinstance(element_desc, DescMessage)  # noqa: S101
     element_wkt = match_wkt(element_desc)
     assert isinstance(element_wkt, WktValue)  # noqa: S101
+    element_opts = _enter_message(opts)
     for e in json:
         val = cast("Value", element_desc.type())
-        _value_from_json(val, e, opts, element_wkt)
+        _value_from_json(val, e, element_opts, element_wkt)
         msg.values.append(val)
 
 
 def _value_from_json(
-    msg: Value, json: JsonValue, opts: FromJsonOptions, wkt: WktValue
-) -> None:
-    # Struct/ListValue nesting recurses through here once per JSON level
-    # without passing through _read_message, so count the depth here too.
-    opts = _enter_message(opts)
-    _value_from_json_inner(msg, json, opts, wkt)
-
-
-def _value_from_json_inner(
     msg: Value, json: JsonValue, opts: FromJsonOptions, wkt: WktValue
 ) -> None:
     match json:
@@ -787,14 +783,14 @@ def _value_from_json_inner(
             lv_wkt = match_wkt(lv_desc)
             assert isinstance(lv_wkt, WktListValue)  # noqa: S101
             lv = cast("ListValue", lv_desc.type())
-            _list_value_from_json(lv, json, opts, lv_wkt.values)
+            _list_value_from_json(lv, json, _enter_message(opts), lv_wkt.values)
             msg.kind = Oneof("list_value", lv)
         case dict():
             struct_desc = wkt.struct_value.message
             struct_wkt = match_wkt(struct_desc)
             assert isinstance(struct_wkt, WktStruct)  # noqa: S101
             struct = cast("Struct", struct_desc.type())
-            _struct_from_json(struct, json, opts, struct_wkt.fields)
+            _struct_from_json(struct, json, _enter_message(opts), struct_wkt.fields)
             msg.kind = Oneof("struct_value", struct)
         case _:
             assert_never(json)
