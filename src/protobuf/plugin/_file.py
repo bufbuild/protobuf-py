@@ -74,13 +74,13 @@ class File:
 
     def __init__(
         self,
+        *,
         path: str,
         module: Module,
         file_to_generate: frozenset[str],
         plugin_name: str,
         plugin_version: str,
         parameter: str,
-        *,
         escape_module_with_hash: bool = False,
         map_imports: MapImports = (),
     ) -> None:

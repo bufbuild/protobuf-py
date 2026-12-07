@@ -39,9 +39,9 @@ class Schema(Generic[T_co]):
 
     def __init__(
         self,
+        *,
         req: CodeGeneratorRequest,
         options: T_co,
-        *,
         minimum_edition: int,
         maximum_edition: int,
         name: str,
@@ -146,12 +146,12 @@ class Schema(Generic[T_co]):
             path = path_or_desc
             module = _module_from_path(path_or_desc)
         f = File(
-            path,
-            module,
-            self._file_to_generate,
-            self._name,
-            self._version,
-            self._parameter,
+            path=path,
+            module=module,
+            file_to_generate=self._file_to_generate,
+            plugin_name=self._name,
+            plugin_version=self._version,
+            parameter=self._parameter,
             escape_module_with_hash=self._escape_module_with_hash,
             map_imports=self._map_imports,
         )

@@ -162,8 +162,8 @@ def run(
         plugin_options = _parse_plugin_options(options, remaining_parameter)
 
         schema = Schema(
-            req,
-            plugin_options,
+            req=req,
+            options=plugin_options,
             minimum_edition=minimum_edition,
             maximum_edition=maximum_edition,
             name=name,
