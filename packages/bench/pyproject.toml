@@ -4,7 +4,7 @@ version = "0.0.1"
 requires-python = ">=3.11"
 dependencies = [
   "PyYAML==6.0.4",
-  "buf-bin==1.75.0",
+  "buf-bin==1.76.0",
   "fix-protobuf-imports==0.1.7",
   "protobuf==7.36.2",
 ]
