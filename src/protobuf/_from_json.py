@@ -50,6 +50,7 @@ from ._wkt_registry import (
     WktStruct,
     WktValue,
     decode_error,
+    format_json_value,
     is_null_value_enum,
     is_wkt_value,
     match_wkt,
@@ -490,7 +491,9 @@ def _read_map_key(
                 return True
             if json == "false":
                 return False
-            raise _field_error(field, f"unexpected bool map key value {json}")
+            raise _field_error(
+                field, f"unexpected bool map key value {format_json_value(json)}"
+            )
         case ScalarType.STRING:
             return _read_string(field, json)
         case (
@@ -533,7 +536,7 @@ def _read_enum(
         json, int
     ):  # isinstance(bool_value, int) is True
         if not INT32_MIN <= json < INT32_MAX:
-            msg = f"cannot decode {desc.type_name} from JSON: {json}"
+            msg = f"cannot decode {desc.type_name} from JSON: {format_json_value(json)}"
             raise ValueError(msg)
         if value := desc._values_by_number.get(json):
             return desc.type(value.number)
@@ -549,7 +552,7 @@ def _read_enum(
         if ignore_unknown_fields:
             return None
 
-    msg = f"cannot decode {desc.type_name} from JSON: {json}"
+    msg = f"cannot decode {desc.type_name} from JSON: {format_json_value(json)}"
     raise ValueError(msg)
 
 
@@ -564,7 +567,7 @@ def _read_scalar(
         case ScalarType.FLOAT:
             v = _parse_float(desc, json)
             if math.isfinite(v) and not FLOAT32_MIN <= v <= FLOAT32_MAX:
-                raise _field_error(desc, f"float value out of range: {json}")
+                raise _field_error(desc, f"float value out of range: {v}")
             return v
         case ScalarType.DOUBLE:
             return _parse_float(desc, json)
@@ -644,19 +647,25 @@ def _parse_int(desc: DescField | DescExtension, json: JsonValue) -> int:
         f = json
     elif isinstance(json, str):
         if not json or json.strip() != json:
-            raise _field_error(desc, f"invalid integer value: {json}")
+            raise _field_error(
+                desc, f"invalid integer value: {format_json_value(json)}"
+            )
         try:
             return int(json, 10)  # Default base parses any valid Python literal
         except ValueError:
             try:
                 f = float(json)  # For strings that are "x.0"
             except ValueError:
-                raise _field_error(desc, f"invalid integer value: '{json}'") from None
+                raise _field_error(
+                    desc, f"invalid integer value: {format_json_value(json)}"
+                ) from None
     else:
         raise _field_error(desc, f"unexpected json type: {type(json)}")
 
     if not f.is_integer():
-        raise _field_error(desc, f"expected integer, got non-integer float: {json}")
+        raise _field_error(
+            desc, f"expected integer, got non-integer float: {format_json_value(json)}"
+        )
 
     return int(f)
 
@@ -673,11 +682,15 @@ def _parse_float(desc: DescField | DescExtension, json: JsonValue) -> float:
         if json in ("Infinity", "-Infinity", "NaN"):
             return float(json)
         if not json or json.strip() != json:
-            raise _field_error(desc, f"invalid float/double value: {json}")
+            raise _field_error(
+                desc, f"invalid float/double value: {format_json_value(json)}"
+            )
         try:
             f = float(json)
         except ValueError:
-            raise _field_error(desc, f"invalid float/double value: {json}") from None
+            raise _field_error(
+                desc, f"invalid float/double value: {format_json_value(json)}"
+            ) from None
     else:
         raise _field_error(desc, f"unexpected json type: {type(json)}")
 

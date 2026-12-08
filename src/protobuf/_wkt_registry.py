@@ -63,9 +63,29 @@ _TIMESTAMP_RE = re.compile(
 _DURATION_RE = re.compile(r"^(-?[0-9]+)(?:\.([0-9]{0,9}))?s$")
 
 
+def format_json_value(json: JsonValue) -> str:
+    """Describes a JSON value for an error message without its contents."""
+    match json:
+        case None:
+            return "null"
+        case bool():
+            return "true" if json else "false"
+        case int() | float():
+            return str(json)
+        case str():
+            if len(json) > 30:
+                return "string"
+            escaped = json.replace('"', '\\"')
+            return f'"{escaped}"'
+        case list():
+            return f"Array({len(json)})"
+        case _:
+            return "object"
+
+
 def decode_error(type_name: str, json: JsonValue) -> ValueError:
     """Returns the error for JSON that does not decode to the message."""
-    return ValueError(f"cannot decode {type_name} from JSON: {json}")
+    return ValueError(f"cannot decode {type_name} from JSON: {format_json_value(json)}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,7 +257,7 @@ class WktAny:
             return True
         type_url = json.get("@type")
         if not isinstance(type_url, str) or not type_url:
-            err = f"cannot decode {Any._desc.type_name} from JSON: {json}, @type is invalid: {type_url}"
+            err = f"cannot decode {Any._desc.type_name} from JSON: @type is invalid: {format_json_value(type_url)}"
             raise ValueError(err)
         type_name = (
             type_url[type_url.rindex("/") + 1 :] if "/" in type_url else type_url

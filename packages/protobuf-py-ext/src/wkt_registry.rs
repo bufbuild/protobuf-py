@@ -18,7 +18,10 @@ use crate::{
     attribute_access::AttributeAccess,
     constants::Constants,
     descriptor::{DescField, DescFieldValue, DescMessage, DescSingleValue, ScalarType},
-    json_parse::{FieldContext, FromJsonOpts, read_json_value, read_message, read_scalar},
+    json_parse::{
+        FieldContext, FromJsonOpts, format_json_str, format_json_value, read_json_value,
+        read_message, read_scalar,
+    },
     json_serialize::{
         JsonOpts, read_int32_attr, read_int64_attr, write_message_json, write_scalar_json,
     },
@@ -192,7 +195,7 @@ impl WktAny {
         let Ok(dict) = tree.cast::<PyDict>() else {
             return Err(PyValueError::new_err(format!(
                 "cannot decode {message_type_name} from JSON: {}",
-                tree.str()?
+                format_json_value(&tree)?
             )));
         };
         if dict.is_empty() {
@@ -205,7 +208,8 @@ impl WktAny {
             Ok(type_url) if !type_url.is_empty() => type_url,
             _ => {
                 return Err(PyValueError::new_err(format!(
-                    "cannot decode {message_type_name} from JSON: {dict}, @type is invalid: {type_url_py}",
+                    "cannot decode {message_type_name} from JSON: @type is invalid: {}",
+                    format_json_value(&type_url_py)?
                 )));
             }
         };
@@ -393,7 +397,7 @@ impl WktStruct {
             return Err(PyValueError::new_err(format!(
                 "cannot decode {} from JSON: {}",
                 marshaler.type_name,
-                json.str()?
+                format_json_value(&json)?
             )));
         }
         let value_marshaler = self.value.get_marshaler(py)?;
@@ -455,7 +459,7 @@ impl WktListValue {
             return Err(PyValueError::new_err(format!(
                 "cannot decode {} from JSON: {}",
                 marshaler.type_name,
-                json.str()?
+                format_json_value(&json)?
             )));
         }
         let element_marshaler = self.element.get_marshaler(py)?;
@@ -920,7 +924,7 @@ fn with_wkt_str<'py, S: JsonSource<'py>, R>(
         return Err(PyValueError::new_err(format!(
             "cannot decode {} from JSON: {}",
             marshaler.type_name,
-            value.str()?
+            format_json_value(&value)?
         )));
     }
     src.with_next_str(f)
@@ -1003,6 +1007,10 @@ fn parse_timestamp(type_name: &str, text: &str) -> PyResult<(i64, i32)> {
 }
 
 fn parse_duration(type_name: &str, text: &str) -> PyResult<(i64, i32)> {
-    buffa_wkt::parse_duration(text)
-        .map_err(|_| PyValueError::new_err(format!("cannot decode {type_name} from JSON: {text}")))
+    buffa_wkt::parse_duration(text).map_err(|_| {
+        PyValueError::new_err(format!(
+            "cannot decode {type_name} from JSON: {}",
+            format_json_str(text)
+        ))
+    })
 }

@@ -646,10 +646,7 @@ def test_any_from_json_recursion_limit() -> None:
     ],
 )
 def test_from_json_far_too_deep(message_type: type[Message], json_str: str) -> None:
-    with pytest.raises(
-        ValueError,
-        match=r"recursion limit exceeded|exceeded maximum (nesting|recursion) depth",
-    ):
+    with pytest.raises(ValueError):  # noqa: PT011 - the error depends on the stack size
         message_type.from_json(json_str, registry=Registry(AnyMsg, Value))
 
 
