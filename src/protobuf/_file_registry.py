@@ -13,7 +13,6 @@
 # limitations under the License.
 from __future__ import annotations
 
-import itertools
 import re
 from bisect import bisect_right
 from typing import TYPE_CHECKING, TypeVar, cast
@@ -67,7 +66,7 @@ from ._wire._text_format import (
 _SORTED_EDITION_KEYS: tuple[int, ...] = tuple(sorted(_feature_defaults))
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Iterable, Mapping
 
     from ._enum import Enum
     from ._extension import Extension
@@ -109,37 +108,51 @@ def create_file_registry(
         A registry containing the file and all of its transitive
         dependencies.
     """
-    seen = set[str]()
     reg = Registry()
-
-    def recurse_deps(file: FileDescriptorProto) -> list[FileDescriptorProto]:
-        deps: list[FileDescriptorProto] = []
-        for path in file.dependency:
-            if reg.file(path) is not None:
-                continue
-            if path in seen:
-                continue
-            dep = resolve(path)
-            match dep:
-                case None:
-                    msg = f"unable to resolve {path}, imported by {file.name}"
-                    raise ValueError(msg)
-                case DescFile():
-                    reg.add(dep)
-                case _:
-                    seen.add(dep.name)
-                    deps.append(dep)
-
-        return [
-            *deps,
-            *itertools.chain.from_iterable(
-                recurse_deps(nested_dep) for nested_dep in deps
-            ),
-        ]
-
-    for file in reversed([proto, *recurse_deps(proto)]):
-        add_file(reg, file, stubs)
+    add_files(reg, (proto,), resolve, stubs)
     return reg
+
+
+def add_files(
+    reg: Registry,
+    protos: Iterable[FileDescriptorProto],
+    resolve: Callable[[str], DescFile | FileDescriptorProto | None],
+    stubs: _StubMap,
+) -> None:
+    """Add files to a registry, adding each file's imports before it.
+
+    Imports already in *reg* are reused. Others are looked up with
+    *resolve*; a `DescFile` result is added as is, and a
+    `FileDescriptorProto` is added after its own imports.
+    """
+    for proto in protos:
+        if reg.file(proto.name) is not None:
+            continue
+        visiting = {proto.name}
+        stack = [(proto, iter(proto.dependency))]
+        while stack:
+            file, deps = stack[-1]
+            for path in deps:
+                if reg.file(path) is not None:
+                    continue
+                if path in visiting:
+                    msg = f"import cycle: {path} imported by {file.name}"
+                    raise ValueError(msg)
+                dep = resolve(path)
+                match dep:
+                    case None:
+                        msg = f"unable to resolve {path}, imported by {file.name}"
+                        raise ValueError(msg)
+                    case DescFile():
+                        reg.add(dep)
+                    case _:
+                        visiting.add(path)
+                        stack.append((dep, iter(dep.dependency)))
+                        break
+            else:
+                stack.pop()
+                visiting.discard(file.name)
+                add_file(reg, file, stubs)
 
 
 def add_file(reg: Registry, proto: FileDescriptorProto, stubs: _StubMap) -> None:
