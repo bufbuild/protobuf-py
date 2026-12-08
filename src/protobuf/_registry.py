@@ -13,9 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypeVar, final
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, TypeVar, assert_never, final
 
 from ._descriptors import DescEnum, DescExtension, DescFile, DescMessage, DescService
 from ._extension import Extension
@@ -179,7 +177,7 @@ class Registry:
         msg = self._types.get(type_name)
         return msg if isinstance(msg, DescExtension) else None
 
-    def extensions_for(self, type_info: _MessageTypeInfo) -> list[DescExtension]:
+    def extensions_for(self, type_info: _MessageTypeInfo, /) -> list[DescExtension]:
         """Look up all extensions for a given message type.
 
         Args:

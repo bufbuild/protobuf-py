@@ -18,7 +18,7 @@ import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from types import ModuleType
@@ -622,7 +622,7 @@ class TestBench:
 _HOME_USER_ID = "3c1cef76394d4d6993773bf07af8ca2c"
 _TIMELINE_LIMIT = 20
 _NOTIFICATION_COUNT = 10
-_HOME_BASE_TIME = datetime(2024, 6, 18, 9, 20, tzinfo=timezone.utc)
+_HOME_BASE_TIME = datetime(2024, 6, 18, 9, 20, tzinfo=UTC)
 
 # A fixed namespace so the item and notification UUIDs are deterministic 128-bit
 # values derived from their index, matching the format of the user IDs above.

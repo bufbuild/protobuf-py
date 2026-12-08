@@ -39,7 +39,7 @@ class Module:
 
     @classmethod
     def for_desc(
-        cls, desc: DescFile, suffix: str, *, escape_with_hash: bool = False
+        cls, desc: DescFile, suffix: str, /, *, escape_with_hash: bool = False
     ) -> Module:
         """Derive a relative module path from a file descriptor.
 
@@ -71,7 +71,7 @@ class Module:
 
     path: str
 
-    def ident(self, name: str, *, type_only: bool = False) -> Ident:
+    def ident(self, name: str, /, *, type_only: bool = False) -> Ident:
         """Return an identifier belonging to this module.
 
         Args:
@@ -84,7 +84,7 @@ class Module:
         """
         return Ident(name, self, type_only)
 
-    def module(self, name: str) -> Module:
+    def module(self, name: str, /) -> Module:
         """Return a child module.
 
         Args:
@@ -112,6 +112,7 @@ class Ident:
     def for_desc(
         cls,
         desc: DescEnum | DescMessage | DescExtension | DescFile,
+        /,
         *,
         type_only: bool = False,
         escape_module_with_hash: bool = False,
@@ -162,5 +163,5 @@ class Ident:
     type_only: bool = field(default=False, hash=False, compare=False)
 
     _desc: DescEnum | DescMessage | DescExtension | DescFile | None = field(
-        default=None, repr=False, hash=False, compare=False
+        default=None, repr=False, hash=False, compare=False, kw_only=True
     )

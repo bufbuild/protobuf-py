@@ -1,14 +1,14 @@
 [project]
 name = "example"
 version = "0.0.1"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
   "protobuf-py>=0.0.1",
 ]
 
 [dependency-groups]
 dev = [
-  "buf-bin==1.75.0",
+  "buf-bin==1.76.0",
   "protoc-gen-py>=0.0.1",
   "pytest==9.2.0",
 ]

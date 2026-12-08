@@ -17,9 +17,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum as _StdEnum
-from typing import TYPE_CHECKING, Any
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, Any, assert_never
 
 from protobuf._descriptors import (
     DescEnum,
@@ -77,7 +75,6 @@ def merge_from_text(
         ValueError: If the text cannot be parsed into the message. This
             includes encountering an unknown field, unless
             ignore_unknown_fields is set.
-        RecursionError: If messages are nested deeper than the supported limit.
     """
     if isinstance(text, (bytes, bytearray)):
         text = text.decode()
@@ -110,7 +107,7 @@ def _read_message_body(msg: Message, ctx: _ParseContext, close: _TokenKind) -> N
     ctx.depth += 1
     if ctx.depth > DEPTH_LIMIT:
         msg_ = f"exceeded maximum recursion depth {DEPTH_LIMIT} while parsing message"
-        raise RecursionError(msg_)
+        raise ValueError(msg_)
     _read_fields(msg, ctx, close)
     ctx.depth -= 1
 
@@ -375,7 +372,7 @@ def _read_map_entry(
         msg = (
             f"exceeded maximum recursion depth {DEPTH_LIMIT} while parsing a map entry"
         )
-        raise RecursionError(msg)
+        raise ValueError(msg)
     close = _read_message_open(ctx)
     key = scalar_zero_value(field_value.key)
     value = _map_value_zero(field_value)
@@ -659,7 +656,7 @@ def _skip_message_block(ctx: _ParseContext) -> None:
     ctx.depth += 1
     if ctx.depth > DEPTH_LIMIT:
         msg = f"exceeded maximum recursion depth {DEPTH_LIMIT} while skipping a reserved field"
-        raise RecursionError(msg)
+        raise ValueError(msg)
     close = _read_message_open(ctx)
     while True:
         tok = ctx.reader.peek()

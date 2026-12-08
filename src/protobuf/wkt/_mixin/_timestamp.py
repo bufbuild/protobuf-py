@@ -13,7 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from time import time_ns
 from typing import TYPE_CHECKING, Self
 
@@ -70,7 +70,7 @@ class TimestampMixin:
             Timestamp(seconds=-19800)
         """
         return cls.from_nanos(
-            ((dt.astimezone(timezone.utc) - EPOCH_DATETIME) // MICROSECOND_DELTA) * 1000
+            ((dt.astimezone(UTC) - EPOCH_DATETIME) // MICROSECOND_DELTA) * 1000
         )
 
     def to_datetime(self) -> datetime:

@@ -15,18 +15,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field as dataclassfield
 from enum import IntEnum
-from typing import TYPE_CHECKING, Literal, TypeAlias, cast, final
+from typing import TYPE_CHECKING, Literal, TypeAlias, assert_never, cast, final
 
-from typing_extensions import assert_never
-
+from ._native_message import initialize_message_type
 from ._wire import WireType
-
-try:
-    from protobuf_ext import initialize_message_type as _initialize_message_type
-
-    initialize_message_type = _initialize_message_type
-except ImportError:
-    initialize_message_type = None
 
 if TYPE_CHECKING:
     import builtins
@@ -37,6 +29,7 @@ if TYPE_CHECKING:
     from ._message import Message
     from .wkt.google.protobuf.descriptor_pb import (
         DescriptorProto,
+        Edition,
         EnumDescriptorProto,
         EnumValueDescriptorProto,
         FieldDescriptorProto,
@@ -95,7 +88,12 @@ def _scalar_wire_type(scalar_type: ScalarType) -> WireType:
 
 
 @final
-class SupportedFieldPresence(IntEnum):
+class FieldPresence(IntEnum):
+    """How a field tracks whether it is set.
+
+    See <https://protobuf.dev/programming-guides/field_presence/>.
+    """
+
     EXPLICIT = 1  # FeatureSet.FieldPresence.EXPLICIT
     IMPLICIT = 2  # FeatureSet.FieldPresence.IMPLICIT
     LEGACY_REQUIRED = 3  # FeatureSet.FieldPresence.LEGACY_REQUIRED
@@ -107,8 +105,8 @@ class DescFile:
     """Describes a protobuf source file.
 
     Attributes:
-        edition: The edition of the protobuf file. Will be EDITION_PROTO2 for
-            syntax="proto2", EDITION_PROTO3 for syntax="proto3".
+        edition: The edition of the protobuf file. Will be `Edition.PROTO2` for
+            syntax="proto2", `Edition.PROTO3` for syntax="proto3".
         name: The name of the protobuf file, for example `foo/bar.proto`.
         dependencies: Files imported by this file.
         enums: Top-level enumerations declared in this file. Note that more
@@ -122,7 +120,7 @@ class DescFile:
         proto: The compiler-generated descriptor.
     """
 
-    edition: int
+    edition: Edition
     name: str
     dependencies: Sequence[DescFile]
     enums: Sequence[DescEnum]
@@ -164,20 +162,20 @@ class DescEnum:
     proto: EnumDescriptorProto
 
     _values_by_number: dict[int, DescEnumValue] = dataclassfield(
-        repr=False, compare=False, hash=False
+        repr=False, compare=False, hash=False, kw_only=True
     )
     """Enum value descriptor mapping from enum number, for lookup during binary parsing."""
     _values_by_name: dict[str, DescEnumValue] = dataclassfield(
-        repr=False, compare=False, hash=False
+        repr=False, compare=False, hash=False, kw_only=True
     )
     """Enum value descriptor mapping from protobuf source name, for lookup during JSON parsing."""
     _values_by_json_name: dict[str, DescEnumValue] = dataclassfield(
-        repr=False, compare=False, hash=False
+        repr=False, compare=False, hash=False, kw_only=True
     )
     """Enum value descriptor mapping from custom JSON name, for lookup during JSON parsing."""
-    _local_name: str
+    _local_name: str = dataclassfield(kw_only=True)
     """The name of the Python class that represents the enum."""
-    _local_qualname: str
+    _local_qualname: str = dataclassfield(kw_only=True)
     """The qualified name of the Python class that represents the enum, including parents."""
 
     @property
@@ -265,9 +263,13 @@ class DescMessage:
     proto: DescriptorProto
 
     # Private attributes eagerly resolvable
-    _local_name: str = dataclassfield(repr=False, compare=False, hash=False)
+    _local_name: str = dataclassfield(
+        repr=False, compare=False, hash=False, kw_only=True
+    )
     """The name of the Python class that represents the message."""
-    _local_qualname: str = dataclassfield(repr=False, compare=False, hash=False)
+    _local_qualname: str = dataclassfield(
+        repr=False, compare=False, hash=False, kw_only=True
+    )
 
     # Private attributes populated in finish_init.
     _fields_by_local_name: dict[str, DescField] = dataclassfield(
@@ -576,7 +578,7 @@ class DescField:
     number: int
     json_name: str
     deprecated: bool
-    presence: SupportedFieldPresence
+    presence: FieldPresence
     proto: FieldDescriptorProto
 
     def __post_init__(self) -> None:
@@ -612,7 +614,7 @@ class DescField:
             and self.value.oneof is None
             and not isinstance(self.value, DescFieldValueMessage)
         ):
-            requires_presence = self.presence != SupportedFieldPresence.IMPLICIT
+            requires_presence = self.presence != FieldPresence.IMPLICIT
         else:
             requires_presence = False
         object.__setattr__(self, "_requires_presence", requires_presence)
@@ -664,7 +666,7 @@ class DescExtension:
     number: int
     json_name: str
     deprecated: bool
-    presence: SupportedFieldPresence
+    presence: FieldPresence
     proto: FieldDescriptorProto
 
     @property
@@ -705,7 +707,7 @@ class DescOneof:
     proto: OneofDescriptorProto
 
     _fields_by_name: dict[str, DescField] = dataclassfield(
-        repr=False, compare=False, hash=False
+        repr=False, compare=False, hash=False, kw_only=True
     )
     """Field descriptor mapping from protobuf source name, for lookup in validation."""
 

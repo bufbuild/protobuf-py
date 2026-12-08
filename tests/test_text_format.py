@@ -495,7 +495,7 @@ class TestFromTextErrors:
             message_from_text(Proto3, "5: 1")
 
     def test_out_of_range_int(self) -> None:
-        with pytest.raises(OverflowError, match="out of range"):
+        with pytest.raises(ValueError, match="out of range"):
             message_from_text(Proto3, "optional_int32: 2147483648")
 
     def test_octal(self) -> None:
@@ -515,14 +515,14 @@ class TestFromTextErrors:
         nested = "optional_int32: 1"
         for _ in range(200):
             nested = f"recursive_message {{ {nested} }}"
-        with pytest.raises(RecursionError, match="recursion"):
+        with pytest.raises(ValueError, match="recursion"):
             message_from_text(Proto3, nested)
 
     def test_recursion_limit_reserved_skip(self) -> None:
         # A reserved field whose value is a deeply nested message must not
         # bypass the limit.
         skip = "reserved_field { " + "a { " * 200
-        with pytest.raises(RecursionError, match="recursion"):
+        with pytest.raises(ValueError, match="recursion"):
             message_from_text(Proto3, skip)
 
     def test_recursion_limit_map_entry(self) -> None:
@@ -533,7 +533,7 @@ class TestFromTextErrors:
                 'map_string_nested_message { key: "k"'
                 f" value {{ corecursive {{ {nested} }} }} }}"
             )
-        with pytest.raises(RecursionError, match="recursion"):
+        with pytest.raises(ValueError, match="recursion"):
             message_from_text(Proto3, nested)
 
 

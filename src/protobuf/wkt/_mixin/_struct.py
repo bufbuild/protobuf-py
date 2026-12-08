@@ -14,9 +14,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Literal, TypeAlias, TypeVar, cast
-
-from typing_extensions import Self
+from typing import TYPE_CHECKING, Literal, Self, TypeAlias, TypeVar, cast
 
 if TYPE_CHECKING:
     from protobuf import Oneof
@@ -51,7 +49,7 @@ class StructMixin:
         fields: dict[str, Value]
 
     @classmethod
-    def from_python(cls, data: Mapping[str, ValueTypeParam]) -> Self:
+    def from_python(cls, data: Mapping[str, ValueTypeParam], /) -> Self:
         """Create a Struct from a Python dict.
 
         Examples:
@@ -111,7 +109,7 @@ class ValueMixin:
         )
 
     @classmethod
-    def from_python(cls, value: ValueTypeParam) -> Self:
+    def from_python(cls, value: ValueTypeParam, /) -> Self:
         """Create a Value from a Python value.
 
         Args:
@@ -246,7 +244,7 @@ class ListValueMixin:
         values: list[Value]
 
     @classmethod
-    def from_python(cls, values: Sequence[ValueTypeParam]) -> Self:
+    def from_python(cls, values: Sequence[ValueTypeParam], /) -> Self:
         """Create a ListValue from a list of Python values.
 
         Examples:

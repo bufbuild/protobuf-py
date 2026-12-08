@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import datetime as dt
 import time
-from datetime import timezone
 
 import pytest
 
@@ -81,10 +80,10 @@ def test_timestamp_to_from_nanos() -> None:
 @pytest.mark.parametrize(
     ("timestamp", "expected"),
     [
-        (Timestamp(), dt.datetime(1970, 1, 1, tzinfo=timezone.utc)),
+        (Timestamp(), dt.datetime(1970, 1, 1, tzinfo=dt.UTC)),
         (
             Timestamp(seconds=818035920, nanos=123456789),
-            dt.datetime(1970, 1, 1, tzinfo=timezone.utc)
+            dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
             + dt.timedelta(seconds=818035920, microseconds=123457),
         ),
     ],

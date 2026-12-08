@@ -70,12 +70,34 @@ def test_wrong_field_type(message: Message, match: str) -> None:
         pytest.param(Scalars(uint32_field=-1), id="uint32_negative"),
         pytest.param(Scalars(int64_field=2**63), id="int64_overflow"),
         pytest.param(Scalars(uint64_field=-1), id="uint64_negative"),
+        pytest.param(Scalars(sint32_field=2**31), id="sint32_overflow"),
+        pytest.param(Scalars(sint64_field=2**63), id="sint64_overflow"),
+        pytest.param(Scalars(fixed32_field=-1), id="fixed32_negative"),
+        pytest.param(Scalars(fixed64_field=2**64), id="fixed64_overflow"),
+        pytest.param(Scalars(sfixed32_field=2**31), id="sfixed32_overflow"),
+        pytest.param(Scalars(sfixed64_field=-(2**63) - 1), id="sfixed64_underflow"),
         pytest.param(Scalars(float_field=3.4028234663852886e39), id="float_postive"),
         pytest.param(Scalars(float_field=-3.4028234663852886e39), id="float_nagative"),
     ],
 )
 def test_numeric_out_of_range(message: Message) -> None:
-    _test_validation(message, OverflowError, match="out of range")
+    _test_validation(message, ValueError, match="out of range")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        pytest.param(Scalars(double_field=2**1024), id="double"),
+        pytest.param(Scalars(float_field=2**1024), id="float"),
+    ],
+)
+def test_int_too_large_for_float(message: Message) -> None:
+    _test_validation(message, ValueError, match="int too large to convert to float")
+
+
+def test_open_enum_out_of_range() -> None:
+    with pytest.raises(ValueError, match="out of range"):
+        EnumMessage(color_field=_any(2**31)).to_binary()
 
 
 def test_wrong_message_type_singular() -> None:

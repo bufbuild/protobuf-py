@@ -112,6 +112,8 @@ def test_error_messages_start_with_lowercase() -> None:
     for source_dir in _SOURCE_DIRS:
         for path in sorted(source_dir.rglob("*.py")):
             rel = path.relative_to(_REPO_ROOT)
+            if ".venv" in rel.parts:
+                continue
             for lineno, snippet in _check_file(path):
                 failures.append(f"  {rel}:{lineno}: {snippet}")
 

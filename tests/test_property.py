@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 # Exceptions the parsers are allowed to raise on malformed input. Anything
 # else (or a crash) is a bug.
-_PARSE_ERRORS = (ValueError, EOFError, RecursionError)
+_PARSE_ERRORS = (ValueError, EOFError)
 
 _int32 = st.integers(min_value=-(2**31), max_value=2**31 - 1)
 _int64 = st.integers(min_value=-(2**63), max_value=2**63 - 1)

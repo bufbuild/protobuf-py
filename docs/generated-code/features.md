@@ -71,6 +71,8 @@ class PhoneType(Enum):
 The prefix is not stripped if the stripped value would start with a digit or match any other enum value.
 
 ```proto
+syntax = "proto2";
+
 enum PhoneType {
   PHONE_TYPE_UNSPECIFIED = 0;
   PHONE_TYPE_MOBILE = 1;

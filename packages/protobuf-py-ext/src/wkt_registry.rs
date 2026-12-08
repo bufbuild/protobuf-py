@@ -7,7 +7,7 @@ use buffa::json_helpers::wkt as buffa_wkt;
 use bytes::Bytes;
 use pyo3::{
     Bound, IntoPyObjectExt as _, Py, PyAny, PyResult, Python,
-    exceptions::{PyTypeError, PyValueError},
+    exceptions::PyValueError,
     types::{
         PyAnyMethods as _, PyBool, PyDict, PyDictMethods as _, PyFloat, PyInt, PyList,
         PyListMethods as _, PyString, PyStringMethods as _, PyType,
@@ -190,7 +190,7 @@ impl WktAny {
         // we need to first find `@type` before parsing.
         let tree = read_json_value(src)?;
         let Ok(dict) = tree.cast::<PyDict>() else {
-            return Err(PyTypeError::new_err(format!(
+            return Err(PyValueError::new_err(format!(
                 "cannot decode {message_type_name} from JSON: {}",
                 tree.str()?
             )));
@@ -390,7 +390,7 @@ impl WktStruct {
         let py = src.py();
         if src.peek()? != JsonKind::Object {
             let json = read_json_value(src)?;
-            return Err(PyTypeError::new_err(format!(
+            return Err(PyValueError::new_err(format!(
                 "cannot decode {} from JSON: {}",
                 marshaler.type_name,
                 json.str()?
@@ -452,7 +452,7 @@ impl WktListValue {
         let py = src.py();
         if src.peek()? != JsonKind::Array {
             let json = read_json_value(src)?;
-            return Err(PyTypeError::new_err(format!(
+            return Err(PyValueError::new_err(format!(
                 "cannot decode {} from JSON: {}",
                 marshaler.type_name,
                 json.str()?
@@ -917,7 +917,7 @@ fn with_wkt_str<'py, S: JsonSource<'py>, R>(
 ) -> PyResult<R> {
     if src.peek()? != JsonKind::String {
         let value = read_json_value(src)?;
-        return Err(PyTypeError::new_err(format!(
+        return Err(PyValueError::new_err(format!(
             "cannot decode {} from JSON: {}",
             marshaler.type_name,
             value.str()?

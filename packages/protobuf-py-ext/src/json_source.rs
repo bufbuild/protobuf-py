@@ -163,8 +163,6 @@ impl<'py> JsonSource<'py> for JiterSource<'py> {
             .jiter
             .next_float()
             .map_err(|err| jiter_decode_error(py, data, &err))?;
-        // An integer too large for a double is an error rather than infinity,
-        // like Python's float(int).
         if value.is_infinite()
             && !self
                 .jiter
@@ -172,9 +170,7 @@ impl<'py> JsonSource<'py> for JiterSource<'py> {
                 .iter()
                 .any(|b| matches!(b, b'.' | b'e' | b'E'))
         {
-            return Err(PyOverflowError::new_err(
-                "int too large to convert to float",
-            ));
+            return Err(int_too_large_for_float());
         }
         Ok(value)
     }
@@ -254,6 +250,12 @@ pub(crate) fn unexpected_json_type() -> PyErr {
     PyValueError::new_err("unexpected json type")
 }
 
+/// Raised for an integer too large for a double rather than reading infinity,
+/// with the message of Python's float(int).
+fn int_too_large_for_float() -> PyErr {
+    PyValueError::new_err("int too large to convert to float")
+}
+
 /// A `JsonSource` that walks an already-materialized Python tree.
 pub(crate) struct PyTreeSource<'py> {
     py: Python<'py>,
@@ -324,7 +326,14 @@ impl<'py> JsonSource<'py> for PyTreeSource<'py> {
     }
 
     fn next_float(&mut self) -> PyResult<f64> {
-        self.take_current()?.extract::<f64>()
+        let py = self.py;
+        self.take_current()?.extract::<f64>().map_err(|err| {
+            if err.is_instance_of::<PyOverflowError>(py) {
+                int_too_large_for_float()
+            } else {
+                err
+            }
+        })
     }
 
     fn next_py_str(&mut self) -> PyResult<Bound<'py, PyString>> {

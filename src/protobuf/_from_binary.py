@@ -15,9 +15,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar, assert_never
 
-from typing_extensions import Buffer, assert_never
+from typing_extensions import Buffer
 
 from ._descriptors import (
     DescEnum,
@@ -117,7 +117,7 @@ def read_message(
         return message
     if depth > DEPTH_LIMIT:
         msg = f"exceeded maximum recursion depth {DEPTH_LIMIT} while parsing message"
-        raise RecursionError(msg)
+        raise ValueError(msg)
     desc_message = message._desc
     # Fields of a length-delimited message must not read past its length.
     previous_limit = reader.push_limit(length)
@@ -406,5 +406,9 @@ def merge_from_binary(
         message: The message instance to merge into.
         data: Serialized binary protobuf data. Must not be mutated during parsing.
         ignore_unknown_fields: If `True`, unknown fields in the binary data are silently discarded.
+            Extensions are stored as unknown fields, so they are discarded as well.
+
+    Raises:
+        ValueError: If the data is not valid binary protobuf for this message.
     """
     message._merge_from_binary(data, ignore_unknown_fields)

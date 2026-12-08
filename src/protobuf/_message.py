@@ -193,10 +193,16 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
 
         Args:
             write_unknown_fields: If `True`, unknown fields encountered
-                during parsing are preserved in the output.
+                during parsing are preserved in the output. Extensions are
+                stored as unknown fields, so `False` also omits them.
 
         Returns:
             The serialized binary protobuf bytes.
+
+        Raises:
+            ValueError: If a field holds an invalid value that cannot be serialized.
+            RecursionError: If messages are nested more than 100 levels
+                deep, including when a message contains itself.
         """
         from ._validate import validate  # noqa: PLC0415
 
@@ -579,6 +585,7 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
     def from_json(
         cls,
         json: str | bytes | bytearray,
+        /,
         *,
         ignore_unknown_fields: bool = False,
         registry: Registry | None = None,
@@ -596,10 +603,7 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
                 from JSON format.
 
         Raises:
-            json.JSONDecodeError: If json_source is not valid JSON.
-            TypeError: If the JSON structure does not match expected types.
-            ValueError: If a google.protobuf.Any or an extension cannot be resolved
-                through the registry.
+            ValueError: If the JSON cannot be parsed as the Protobuf message.
         """
         msg = cls()
         msg._merge_from_json(
@@ -608,7 +612,9 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         return msg
 
     @classmethod
-    def from_binary(cls, data: Buffer, *, ignore_unknown_fields: bool = False) -> Self:
+    def from_binary(
+        cls, data: Buffer, /, *, ignore_unknown_fields: bool = False
+    ) -> Self:
         """Create a new message by parsing serialized binary data.
 
         To merge into an existing message, use [`merge_from_binary`][].
@@ -616,6 +622,10 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         Args:
             data: Serialized binary protobuf data. Must not be mutated during parsing.
             ignore_unknown_fields: If `True`, unknown fields in the binary data are silently discarded.
+                Extensions are stored as unknown fields, so they are discarded as well.
+
+        Raises:
+            ValueError: If the data is not valid binary protobuf for this message.
         """
         message = cls()
         message._merge_from_binary(data, ignore_unknown_fields=ignore_unknown_fields)
@@ -626,8 +636,8 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         """Get the associated DescMessage with this type."""
         return cls._desc
 
-    def __getstate__(self) -> object:
-        return self.to_binary()
+    def __reduce__(self) -> tuple[type[Self], tuple[()], bytes]:
+        return (type(self), (), self.to_binary())
 
     def __setstate__(self, state: object, /) -> None:
         if not isinstance(state, bytes):
@@ -693,6 +703,9 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         _read_message(self, json_value, opts)
 
     def _merge_from(self: Self, source: Self, ignore_unknown_fields: bool) -> None:  # noqa: FBT001
+        if not isinstance(source, type(self)):
+            msg = f"invalid source message type, expected {type(self).__qualname__}, got {type(source).__qualname__}"
+            raise TypeError(msg)
         for field in source:
             match field_value := field.value:
                 case DescFieldValueMessage():

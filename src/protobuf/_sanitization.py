@@ -134,7 +134,7 @@ _RESERVED_CLASS_NAMES: Final[frozenset[str]] = frozenset(
 )
 
 
-def escape_public_identifier(ident: str, reserved: frozenset[str]) -> str:
+def escape_public_identifier(ident: str, reserved: frozenset[str], /) -> str:
     """Escapes an identifier such as a class or attribute name.
 
     We escape for two points:
@@ -219,7 +219,7 @@ def escape_extension_name(name: str) -> str:
     return f"ext_{name}"
 
 
-def escape_identifier(ident: str) -> str:
+def escape_identifier(ident: str, /) -> str:
     """Escape an arbitrary identifier.
 
     For use when creating valid Python code without other restrictions such as shadowing.

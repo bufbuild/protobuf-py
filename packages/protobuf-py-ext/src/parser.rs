@@ -14,7 +14,7 @@ use buffa::encoding::{decode_varint, encode_varint, varint_len};
 use bytes::{Buf as _, Bytes, BytesMut, TryGetError};
 use pyo3::{
     Bound, IntoPyObjectExt as _, Py, PyAny, PyErr, PyResult, Python,
-    exceptions::{PyRecursionError, PyValueError},
+    exceptions::PyValueError,
     types::{
         PyAnyMethods as _, PyBool, PyBytes, PyDict, PyFloat, PyInt, PyList, PyListMethods as _,
         PyString, PyType,
@@ -809,7 +809,7 @@ fn map_varint_err<E>(_: E) -> PyErr {
 /// Raises if parsing a nested message exceeds the shared recursion limit.
 fn check_parse_recursion_depth(depth: usize) -> PyResult<()> {
     if depth > DEPTH_LIMIT {
-        return Err(PyRecursionError::new_err(format!(
+        return Err(PyValueError::new_err(format!(
             "exceeded maximum recursion depth {DEPTH_LIMIT} while parsing message"
         )));
     }
@@ -819,7 +819,7 @@ fn check_parse_recursion_depth(depth: usize) -> PyResult<()> {
 /// Raises if skipping a nested unknown field exceeds the shared recursion limit.
 fn check_skip_recursion_depth(depth: usize, field_number: u32) -> PyResult<()> {
     if depth > DEPTH_LIMIT {
-        return Err(PyRecursionError::new_err(format!(
+        return Err(PyValueError::new_err(format!(
             "exceeded maximum recursion depth {DEPTH_LIMIT} while skipping field {field_number}"
         )));
     }

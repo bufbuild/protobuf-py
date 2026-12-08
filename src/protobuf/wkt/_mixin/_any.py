@@ -33,13 +33,13 @@ class AnyMixin:
         value: bytes
 
     @classmethod
-    def pack(cls: type[Self], message: Message) -> Self:
+    def pack(cls: type[Self], message: Message, /) -> Self:
         """Creates an `Any` from a message."""
         type_url = f"type.googleapis.com/{message._desc.type_name}"
 
         return cls(type_url=type_url, value=message.to_binary())
 
-    def is_type(self, type_info: type[Message] | DescMessage | str) -> bool:
+    def is_type(self, type_info: type[Message] | DescMessage | str, /) -> bool:
         """Returns true if the Any contains the type given by schema or type name."""
         if self.type_url == "":
             return False

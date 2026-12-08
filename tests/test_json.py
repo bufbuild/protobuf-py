@@ -606,9 +606,9 @@ def test_from_json_enum_unknown_custom_json_name() -> None:
         ),
         ({"bytesField": "not base 64"}, ValueError, "invalid base64 data"),
         ({"int32Field": "abc"}, ValueError, "invalid integer value"),
-        ({"int32Field": True}, TypeError, "unexpected json type"),
-        ({"int32Field": {}}, TypeError, "unexpected json type"),
-        ({"int32Field": []}, TypeError, "unexpected json type"),
+        ({"int32Field": True}, ValueError, "unexpected json type"),
+        ({"int32Field": {}}, ValueError, "unexpected json type"),
+        ({"int32Field": []}, ValueError, "unexpected json type"),
     ],
 )
 def test_from_json_singular_scalar_error(
@@ -621,15 +621,15 @@ def test_from_json_singular_scalar_error(
 @pytest.mark.parametrize(
     ("json_obj", "exc_type", "match"),
     [
-        ({"int32List": "abc"}, TypeError, "expected list got"),
-        ({"int32List": 123}, TypeError, "expected list got"),
-        ({"int32List": True}, TypeError, "expected list got"),
-        ({"int32List": {"x": 1}}, TypeError, "expected list got"),
+        ({"int32List": "abc"}, ValueError, "expected list got"),
+        ({"int32List": 123}, ValueError, "expected list got"),
+        ({"int32List": True}, ValueError, "expected list got"),
+        ({"int32List": {"x": 1}}, ValueError, "expected list got"),
         ({"int32List": [1, None]}, ValueError, "unexpected null value for list item"),
         ({"int32List": ["abc"]}, ValueError, "invalid integer value"),
-        ({"int32List": [True]}, TypeError, "unexpected json type"),
-        ({"int32List": [{}]}, TypeError, "unexpected json type"),
-        ({"int32List": [[]]}, TypeError, "unexpected json type"),
+        ({"int32List": [True]}, ValueError, "unexpected json type"),
+        ({"int32List": [{}]}, ValueError, "unexpected json type"),
+        ({"int32List": [[]]}, ValueError, "unexpected json type"),
     ],
 )
 def test_from_json_repeated_scalar_error(
@@ -648,10 +648,10 @@ def test_from_json_singular_enum_error(value: Any) -> None:
 @pytest.mark.parametrize(
     ("json_obj", "exc_type", "match"),
     [
-        ({"colorList": "abc"}, TypeError, "expected list got"),
-        ({"colorList": 123}, TypeError, "expected list got"),
-        ({"colorList": True}, TypeError, "expected list got"),
-        ({"colorList": {}}, TypeError, "expected list got"),
+        ({"colorList": "abc"}, ValueError, "expected list got"),
+        ({"colorList": 123}, ValueError, "expected list got"),
+        ({"colorList": True}, ValueError, "expected list got"),
+        ({"colorList": {}}, ValueError, "expected list got"),
         ({"colorList": [1, None]}, ValueError, "unexpected null value"),
         ({"colorList": [True]}, ValueError, "cannot decode"),
         ({"colorList": ["NONEXISTENT"]}, ValueError, "cannot decode"),
@@ -668,23 +668,23 @@ def test_from_json_repeated_enum_error(
 
 @pytest.mark.parametrize("value", ["abc", [], True, 123])
 def test_from_json_singular_message_error(value: Any) -> None:
-    with pytest.raises(TypeError, match="cannot decode"):
+    with pytest.raises(ValueError, match="cannot decode"):
         ExplicitFields.from_json(json.dumps({"messageField": value}))
 
 
 def test_from_json_singular_message_nested_error() -> None:
-    with pytest.raises(TypeError, match="expected string got"):
+    with pytest.raises(ValueError, match="expected string got"):
         ExplicitFields.from_json(json.dumps({"messageField": {"value": 123}}))
 
 
 @pytest.mark.parametrize(
     ("json_obj", "exc_type", "match"),
     [
-        ({"msgList": "abc"}, TypeError, "expected list got"),
-        ({"msgList": 123}, TypeError, "expected list got"),
-        ({"msgList": {}}, TypeError, "expected list got"),
+        ({"msgList": "abc"}, ValueError, "expected list got"),
+        ({"msgList": 123}, ValueError, "expected list got"),
+        ({"msgList": {}}, ValueError, "expected list got"),
         ({"msgList": [None]}, ValueError, "unexpected null value"),
-        ({"msgList": [{"value": 123}]}, TypeError, "expected string got"),
+        ({"msgList": [{"value": 123}]}, ValueError, "expected string got"),
     ],
 )
 def test_from_json_repeated_message_error(
@@ -697,10 +697,10 @@ def test_from_json_repeated_message_error(
 @pytest.mark.parametrize(
     ("json_obj", "exc_type", "match"),
     [
-        ({"int32ToInt32": "abc"}, TypeError, "expected dict got"),
-        ({"int32ToInt32": []}, TypeError, "expected dict got"),
-        ({"int32ToInt32": 123}, TypeError, "expected dict got"),
-        ({"int32ToInt32": True}, TypeError, "expected dict got"),
+        ({"int32ToInt32": "abc"}, ValueError, "expected dict got"),
+        ({"int32ToInt32": []}, ValueError, "expected dict got"),
+        ({"int32ToInt32": 123}, ValueError, "expected dict got"),
+        ({"int32ToInt32": True}, ValueError, "expected dict got"),
         (
             {"int32ToInt32": {"123": None}},
             ValueError,
@@ -764,7 +764,7 @@ def test_from_json_scalar_int_range(
     text = json.dumps({f"{int_type}Field": str(value) if quoted else value})
     if not in_range:
         with pytest.raises(
-            OverflowError, match=f"out of range for {_INT_TYPES[int_type]}"
+            ValueError, match=f"out of range for {_INT_TYPES[int_type]}"
         ):
             Scalars.from_json(text)
         return
@@ -773,13 +773,28 @@ def test_from_json_scalar_int_range(
     assert Scalars.from_binary(msg.to_binary()) == msg
 
 
+@pytest.mark.parametrize("value", [3.5e38, -3.5e38, "3.5e38", 10**39])
+def test_from_json_float_out_of_range(value: float | str) -> None:
+    with pytest.raises(ValueError, match="float value out of range"):
+        Scalars.from_json(json.dumps({"floatField": value}))
+
+
+@pytest.mark.parametrize("field", ["floatField", "doubleField"])
+def test_from_json_float_integer_too_large(field: str) -> None:
+    value = 10**400
+    with pytest.raises(ValueError, match="int too large to convert to float"):
+        Scalars.from_json(json.dumps({field: value}))
+    with pytest.raises(ValueError, match="int too large to convert to float"):
+        message_from_json_value(Scalars, {field: value})
+
+
 @pytest.mark.parametrize(("int_type", "key", "in_range"), _INT_TYPE_EDGES)
 def test_from_json_map_key_int_range(int_type: str, key: int, in_range: bool) -> None:
     field = f"{int_type}To{int_type.capitalize()}"
     text = json.dumps({field: {str(key): 0}})
     if not in_range:
         with pytest.raises(
-            OverflowError, match=f"out of range for {_INT_TYPES[int_type]}"
+            ValueError, match=f"out of range for {_INT_TYPES[int_type]}"
         ):
             Maps.from_json(text)
         return
@@ -892,7 +907,7 @@ def test_from_json_duplicate_key() -> None:
             id="message",
         ),
         pytest.param(
-            Maps, '{"stringToString": {"a": 1, "a": "2"}}', TypeError, id="map"
+            Maps, '{"stringToString": {"a": 1, "a": "2"}}', ValueError, id="map"
         ),
     ],
 )
@@ -1060,6 +1075,19 @@ def test_to_json_exceeds_recursion_limit() -> None:
         match="exceeded maximum recursion depth 100 while serializing message",
     ):
         msg.to_json()
+
+
+def test_from_json_equals_recursion_limit() -> None:
+    msg = generate_recursive(100)
+    assert Recursive.from_json(msg.to_json()) == msg
+
+
+def test_from_json_exceeds_recursion_limit() -> None:
+    text = '{"recursive": ' + generate_recursive(100).to_json() + "}"
+    with pytest.raises(
+        ValueError, match="exceeded maximum recursion depth 100 while parsing message"
+    ):
+        Recursive.from_json(text)
 
 
 def test_to_json_cyclic_message() -> None:

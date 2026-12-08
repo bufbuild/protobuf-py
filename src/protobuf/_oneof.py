@@ -13,8 +13,9 @@
 # limitations under the License.
 from __future__ import annotations
 
-from contextlib import suppress
 from typing import Final, Generic, TypeVar, final
+
+from ._native_message import NativeOneofClass
 
 __all__ = ["Oneof"]
 
@@ -70,10 +71,11 @@ class Oneof(Generic[C_co, V_co]):  # noqa: PLW1641
     def __repr__(self) -> str:
         return f"Oneof(field={self.field!r}, value={self.value!r})"
 
+    def __reduce__(self) -> tuple[type[Oneof[C_co, V_co]], tuple[C_co, V_co]]:
+        return (type(self), (self.field, self.value))
 
-with suppress(ImportError):
-    import protobuf_ext
 
+if NativeOneofClass is not None:
     # Assigning to globals ensures docs / type checking pick up the rich Python type
     # while runtime uses the native implementation.
-    globals()["Oneof"] = protobuf_ext.Oneof
+    globals()["Oneof"] = NativeOneofClass

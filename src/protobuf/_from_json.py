@@ -19,9 +19,7 @@ import re
 from base64 import b64decode
 from dataclasses import dataclass, replace
 from json import JSONDecodeError, loads
-from typing import TYPE_CHECKING, Literal, NoReturn, TypeVar, cast
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, Literal, NoReturn, TypeVar, assert_never, cast
 
 from ._descriptors import (
     DescEnum,
@@ -51,6 +49,7 @@ from ._wkt_registry import (
     WktListValue,
     WktStruct,
     WktValue,
+    decode_error,
     is_null_value_enum,
     is_wkt_value,
     match_wkt,
@@ -179,11 +178,10 @@ def _has_surrogate(value: JsonValue) -> bool:
 
 
 def _enter_message(opts: FromJsonOptions) -> FromJsonOptions:
-    opts = replace(opts, depth=opts.depth + 1)
     if opts.depth > DEPTH_LIMIT:
         msg = f"exceeded maximum recursion depth {DEPTH_LIMIT} while parsing message"
-        raise RecursionError(msg)
-    return opts
+        raise ValueError(msg)
+    return replace(opts, depth=opts.depth + 1)
 
 
 def merge_from_json(
@@ -212,9 +210,7 @@ def merge_from_json(
 
     Raises:
         json.JSONDecodeError: If json_source is not valid JSON.
-        TypeError: If the JSON structure does not match expected types.
-        ValueError: If a google.protobuf.Any or an extension cannot be resolved
-            through the registry.
+        ValueError: If the JSON cannot be parsed as the Protobuf message.
     """
     message._merge_from_json(
         json, ignore_unknown_fields=ignore_unknown_fields, registry=registry
@@ -230,8 +226,7 @@ def _read_message_inner(msg: Message, json: JsonValue, opts: FromJsonOptions) ->
     if _try_wkt_from_json(msg, json, opts):
         return
     if not isinstance(json, dict):
-        err = f"cannot decode {msg.__class__.__qualname__} from JSON: {json}"
-        raise TypeError(err)
+        raise decode_error(msg.__class__.__qualname__, json)
 
     desc = msg.__class__._desc
     # A field can appear twice, as a repeated key or under both its proto name
@@ -393,7 +388,7 @@ def _read_list_extension(
     if json is None:
         return
     if not isinstance(json, list):
-        raise _field_error(ext, f"expected list got {type(json)}", TypeError)
+        raise _field_error(ext, f"expected list got {type(json)}")
     msg[ext.type] = [
         v
         for element in json
@@ -436,7 +431,7 @@ def _read_list_field(
     if json is None:
         return
     if not isinstance(json, list):
-        raise _field_error(field, f"expected list got {type(json)}", TypeError)
+        raise _field_error(field, f"expected list got {type(json)}")
     list_.extend(
         value
         for element in json
@@ -455,7 +450,7 @@ def _read_map_field(
     if json is None:
         return
     if not isinstance(json, dict):
-        raise _field_error(field, f"expected dict got {type(json)}", TypeError)
+        raise _field_error(field, f"expected dict got {type(json)}")
     for json_key, json_value in _object_items(json):
         key = _read_map_key(field, field_value, json_key)
         value = _read_container_item(field, field_value.value, json_value, opts)
@@ -560,16 +555,12 @@ def _read_scalar(
     match scalar_type:
         case ScalarType.BOOL:
             if not isinstance(json, bool):
-                raise _field_error(
-                    desc, f"unexpected json type: {type(json)}", TypeError
-                )
+                raise _field_error(desc, f"unexpected json type: {type(json)}")
             return json
         case ScalarType.FLOAT:
             v = _parse_float(desc, json)
             if math.isfinite(v) and not FLOAT32_MIN <= v <= FLOAT32_MAX:
-                raise _field_error(
-                    desc, f"float value out of range: {json}", OverflowError
-                )
+                raise _field_error(desc, f"float value out of range: {json}")
             return v
         case ScalarType.DOUBLE:
             return _parse_float(desc, json)
@@ -578,7 +569,7 @@ def _read_scalar(
         case ScalarType.BYTES:
             if not isinstance(json, str):
                 raise _field_error(
-                    desc, f"expected base64-encoded string got: {type(json)}", TypeError
+                    desc, f"expected base64-encoded string got: {type(json)}"
                 )
             # Accept standard, URL-safe, or mixed base64
             json = json.translate(_URL_SAFE_TO_STANDARD_BASE64)
@@ -587,7 +578,7 @@ def _read_scalar(
             try:
                 return b64decode(json, validate=True)
             except ValueError:
-                raise _field_error(desc, "invalid base64 data", ValueError) from None
+                raise _field_error(desc, "invalid base64 data") from None
         case _:
             return _read_int(desc, scalar_type, json)
 
@@ -612,24 +603,16 @@ def _read_int(
     match int_type:
         case ScalarType.INT32 | ScalarType.SINT32 | ScalarType.SFIXED32:
             if not INT32_MIN <= v < INT32_MAX:
-                raise _field_error(
-                    desc, f"value {v} out of range for int32", OverflowError
-                )
+                raise _field_error(desc, f"value {v} out of range for int32")
         case ScalarType.INT64 | ScalarType.SINT64 | ScalarType.SFIXED64:
             if not INT64_MIN <= v < INT64_MAX:
-                raise _field_error(
-                    desc, f"value {v} out of range for int64", OverflowError
-                )
+                raise _field_error(desc, f"value {v} out of range for int64")
         case ScalarType.UINT32 | ScalarType.FIXED32:
             if not 0 <= v < UINT32_MAX:
-                raise _field_error(
-                    desc, f"value {v} out of range for uint32", OverflowError
-                )
+                raise _field_error(desc, f"value {v} out of range for uint32")
         case ScalarType.UINT64 | ScalarType.FIXED64:
             if not 0 <= v < UINT64_MAX:
-                raise _field_error(
-                    desc, f"value {v} out of range for uint64", OverflowError
-                )
+                raise _field_error(desc, f"value {v} out of range for uint64")
         case _:
             assert_never(int_type)
     return v
@@ -637,7 +620,7 @@ def _read_int(
 
 def _read_string(desc: DescField | DescExtension, json: JsonValue) -> str:
     if not isinstance(json, str):
-        raise _field_error(desc, f"expected string got: {type(json)}", TypeError)
+        raise _field_error(desc, f"expected string got: {type(json)}")
     try:
         # Raises UnicodeEncodeError for lone surrogates - they are not permitted in Protobuf strings
         json.encode("utf-8")
@@ -666,7 +649,7 @@ def _parse_int(desc: DescField | DescExtension, json: JsonValue) -> int:
             except ValueError:
                 raise _field_error(desc, f"invalid integer value: '{json}'") from None
     else:
-        raise _field_error(desc, f"unexpected json type: {type(json)}", TypeError)
+        raise _field_error(desc, f"unexpected json type: {type(json)}")
 
     if not f.is_integer():
         raise _field_error(desc, f"expected integer, got non-integer float: {json}")
@@ -678,7 +661,7 @@ def _parse_float(desc: DescField | DescExtension, json: JsonValue) -> float:
     if not isinstance(json, bool) and isinstance(
         json, int
     ):  # isinstance(bool_value, int) is True
-        return float(json)
+        return _to_float(json, desc)
 
     if isinstance(json, float):
         f = json
@@ -692,7 +675,7 @@ def _parse_float(desc: DescField | DescExtension, json: JsonValue) -> float:
         except ValueError:
             raise _field_error(desc, f"invalid float/double value: {json}") from None
     else:
-        raise _field_error(desc, f"unexpected json type: {type(json)}", TypeError)
+        raise _field_error(desc, f"unexpected json type: {type(json)}")
 
     if not math.isfinite(f):
         raise _field_error(desc, "unexpected infinite/NaN number")
@@ -700,13 +683,20 @@ def _parse_float(desc: DescField | DescExtension, json: JsonValue) -> float:
     return f
 
 
-def _field_error(
-    desc: DescField | DescExtension, msg: str, typ: type[Exception] = ValueError
-) -> Exception:
+def _to_float(value: float, desc: DescField | DescExtension | None = None) -> float:
+    try:
+        return float(value)
+    except OverflowError:
+        # Only an int can be too large.
+        msg = "int too large to convert to float"
+        raise _field_error(desc, msg) if desc else ValueError(msg) from None
+
+
+def _field_error(desc: DescField | DescExtension, msg: str) -> ValueError:
     return (
-        typ(f"{msg} for extension {desc.type_name}")
+        ValueError(f"{msg} for extension {desc.type_name}")
         if isinstance(desc, DescExtension)
-        else typ(f"{msg} for field {desc.parent.type_name}.{desc.name}")
+        else ValueError(f"{msg} for field {desc.parent.type_name}.{desc.name}")
     )
 
 
@@ -739,15 +729,17 @@ def _struct_from_json(
     msg: Struct, json: JsonValue, opts: FromJsonOptions, fields_desc: DescFieldValueMap
 ) -> None:
     if not isinstance(json, dict):
-        err = f"cannot decode {msg._desc.type_name} from JSON: {json}"
-        raise TypeError(err)
+        raise decode_error(msg._desc.type_name, json)
+    if not json:
+        return
     value_desc = fields_desc.value
     assert isinstance(value_desc, DescMessage)  # noqa: S101
     value_wkt = match_wkt(value_desc)
     assert isinstance(value_wkt, WktValue)  # noqa: S101
+    value_opts = _enter_message(opts)
     for k, v in _object_items(json):
         val = cast("Value", value_desc.type())
-        _value_from_json(val, v, opts, value_wkt)
+        _value_from_json(val, v, value_opts, value_wkt)
         msg.fields[k] = val
 
 
@@ -758,28 +750,21 @@ def _list_value_from_json(
     values_desc: DescFieldValueList,
 ) -> None:
     if not isinstance(json, list):
-        err = f"cannot decode {msg._desc.type_name} from JSON: {json}"
-        raise TypeError(err)
+        raise decode_error(msg._desc.type_name, json)
+    if not json:
+        return
     element_desc = values_desc.element
     assert isinstance(element_desc, DescMessage)  # noqa: S101
     element_wkt = match_wkt(element_desc)
     assert isinstance(element_wkt, WktValue)  # noqa: S101
+    element_opts = _enter_message(opts)
     for e in json:
         val = cast("Value", element_desc.type())
-        _value_from_json(val, e, opts, element_wkt)
+        _value_from_json(val, e, element_opts, element_wkt)
         msg.values.append(val)
 
 
 def _value_from_json(
-    msg: Value, json: JsonValue, opts: FromJsonOptions, wkt: WktValue
-) -> None:
-    # Struct/ListValue nesting recurses through here once per JSON level
-    # without passing through _read_message, so count the depth here too.
-    opts = _enter_message(opts)
-    _value_from_json_inner(msg, json, opts, wkt)
-
-
-def _value_from_json_inner(
     msg: Value, json: JsonValue, opts: FromJsonOptions, wkt: WktValue
 ) -> None:
     match json:
@@ -790,7 +775,7 @@ def _value_from_json_inner(
         case bool():
             msg.kind = Oneof("bool_value", json)
         case int() | float():
-            msg.kind = Oneof("number_value", float(json))
+            msg.kind = Oneof("number_value", _to_float(json))
         case str():
             msg.kind = Oneof("string_value", json)
         case list():
@@ -798,14 +783,14 @@ def _value_from_json_inner(
             lv_wkt = match_wkt(lv_desc)
             assert isinstance(lv_wkt, WktListValue)  # noqa: S101
             lv = cast("ListValue", lv_desc.type())
-            _list_value_from_json(lv, json, opts, lv_wkt.values)
+            _list_value_from_json(lv, json, _enter_message(opts), lv_wkt.values)
             msg.kind = Oneof("list_value", lv)
         case dict():
             struct_desc = wkt.struct_value.message
             struct_wkt = match_wkt(struct_desc)
             assert isinstance(struct_wkt, WktStruct)  # noqa: S101
             struct = cast("Struct", struct_desc.type())
-            _struct_from_json(struct, json, opts, struct_wkt.fields)
+            _struct_from_json(struct, json, _enter_message(opts), struct_wkt.fields)
             msg.kind = Oneof("struct_value", struct)
         case _:
             assert_never(json)
