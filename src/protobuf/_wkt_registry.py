@@ -52,11 +52,12 @@ _TS_MIN = datetime(1, 1, 1, tzinfo=UTC)
 _TS_MAX = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
 
 # Strict RFC 3339 validation — datetime.fromisoformat is too permissive
-# (accepts lowercase 't', space separator, offsets without colons).
+# (accepts lowercase 't', space separator, offsets without colons, offset
+# minutes over 59).
 _TIMESTAMP_RE = re.compile(
     r"^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})"
     r"(?:\.([0-9]{1,9}))?"
-    r"(Z|(?:[+-][0-9]{2}:[0-9]{2}))$"
+    r"(Z|(?:[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))$"
 )
 
 # The fractional part may be empty (`"5.s"`).
