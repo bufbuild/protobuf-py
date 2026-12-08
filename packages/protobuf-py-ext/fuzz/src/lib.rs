@@ -203,7 +203,8 @@ pub struct JsonOptions {
 
 /// An input for a target: the message type, the options, and the payload.
 pub struct Input<'a> {
-    /// Index into [`Harness::types`].
+    /// Index into [`Harness::types`]. Not stable when a new type is added or removed,
+    /// so a new corpus would be generated. This is uncommon enough that we accept it.
     pub type_index: usize,
     /// Whether to parse with `ignore_unknown_fields`.
     pub ignore_unknown_fields: bool,
