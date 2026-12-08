@@ -105,6 +105,10 @@ def test_extension_without_message(file: DescFile) -> None:
     assert reg.extension_for(file.messages[0], 100) is file.extensions[0]
     assert reg.extensions_for("P.M") == [file.extensions[0]]
     assert reg.extensions_for(file.messages[0]) == [file.extensions[0]]
+    assert reg.extension_for(file.messages[0].type, 100) is file.extensions[0]
+    assert reg.extensions_for(file.messages[0].type) == [file.extensions[0]]
+    assert reg.extension_for(file.messages[0].type(), 100) is file.extensions[0]
+    assert reg.extensions_for(file.messages[0].type()) == [file.extensions[0]]
 
 
 def test_multiple(protoc: Protoc, file: DescFile) -> None:
