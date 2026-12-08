@@ -2,7 +2,7 @@
 
 Descriptors are the runtime representation of your schema. Every field, message, enum, and service has a corresponding descriptor object that drives serialization, presence tracking, and reflection.
 
-Descriptors come from generated code or a [`Registry`](./registry.md).
+Descriptors come from generated code or a [`Registry`](./registry.md). They are not meant to be constructed directly.
 
 ## Walking through a schema
 
