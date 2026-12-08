@@ -23,19 +23,18 @@ Usage: `uv run poe test-compat <version|min|all>`
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
-import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
-from protobuf import __version__
 from protobuf._codegen._version import (
     convert_version,
-    format_version,
     min_codegen_version,
     version_tuple,
 )
@@ -62,27 +61,25 @@ def run(*args: str | Path, env: dict[str, str] | None = None) -> None:
         raise CheckError(msg)
 
 
-def is_released(version: str) -> bool:
-    """Whether the protoc-gen-py version is published on PyPI."""
-    url = f"https://pypi.org/pypi/protoc-gen-py/{version}/json"
-    try:
-        with urllib.request.urlopen(url, timeout=30):
-            return True
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return False
-        raise
+def released_versions() -> list[str]:
+    """The protoc-gen-py versions published on PyPI, oldest first.
 
-
-def resolve_versions(arg: str) -> list[str]:
-    """Resolve the version argument to the protoc-gen-py releases to check.
-
-    ``min`` is the minimum codegen version the runtime supports. ``all`` is it
-    and the first release of every minor version after it, through the current
-    one. Versions newer than the runtime are dropped, and so is the current
-    version while it is not yet published, i.e. between merging the version
-    bump and the release.
+    Ordered by upload time rather than by version, so pre-releases and other
+    suffixes need no ordering of their own. Yanked versions are left out.
     """
+    url = "https://pypi.org/pypi/protoc-gen-py/json"
+    with urllib.request.urlopen(url, timeout=30) as response:
+        releases: dict[str, list[dict[str, Any]]] = json.load(response)["releases"]
+    uploaded = {
+        version: min(f["upload_time_iso_8601"] for f in files)
+        for version, files in releases.items()
+        if not all(f["yanked"] for f in files)
+    }
+    return sorted(uploaded, key=uploaded.__getitem__)
+
+
+def resolve_versions(arg: str, released: list[str]) -> list[str]:
+    """Resolve the version argument to the protoc-gen-py releases to check."""
     if arg not in ("min", "all"):
         if convert_version(arg) < min_codegen_version:
             sys.exit(
@@ -91,21 +88,13 @@ def resolve_versions(arg: str) -> list[str]:
             )
         return [arg]
 
-    versions = [format_version(min_codegen_version)]
-    if arg == "all":
-        min_major, min_minor = min_codegen_version[:2]
-        major, minor = version_tuple[:2]
-        if major != min_major:
-            sys.exit(
-                f"cannot list releases from {versions[0]} to {__version__} "
-                "across major versions"
-            )
-        versions += [f"{major}.{m}.0" for m in range(min_minor + 1, minor + 1)]
-    versions = [v for v in versions if convert_version(v) <= version_tuple]
-    if versions and versions[-1] == __version__ and not is_released(__version__):
-        print(f"== skipping unreleased {__version__}", flush=True)  # noqa: T201
-        versions.pop()
-    return versions
+    first_of_minor: dict[tuple[int, ...], str] = {}
+    for version in released:
+        version_key = convert_version(version)
+        if min_codegen_version <= version_key <= version_tuple:
+            first_of_minor.setdefault(version_key[:2], version)
+    versions = [first_of_minor[minor] for minor in sorted(first_of_minor)]
+    return versions[:1] if arg == "min" else versions
 
 
 def generated_files() -> list[str]:
@@ -189,7 +178,7 @@ def main(version: str) -> None:
         version: A released protoc-gen-py version such as 0.6.0, min for the
             minimum supported version, or all for every supported minor version.
     """
-    versions = resolve_versions(version)
+    versions = resolve_versions(version, released_versions())
 
     if not versions:
         print("==== no released protoc-gen-py versions to check", flush=True)  # noqa: T201

@@ -167,8 +167,8 @@ The old one keeps working and is removed only in a major release.
 
 **Breaking previously generated code is a breaking change, even if every other test passes.**
 
-CI regenerates test fixtures with every released minor version corresponding to a major version and runs lints and tests
-to verify they still work. Any tests that require newer codegen features are explicitly skipped.
+CI regenerates test fixtures with the first release of every minor version the runtime supports, from the minimum codegen version
+through the runtime's own, and runs lints and tests to verify they still work. Any tests that require newer codegen features are explicitly skipped.
 
 ## Plugin Framework
 
