@@ -25,16 +25,6 @@ from protobuf._file_registry import create_file_registry
 from protobuf._message import Message as BaseMessage
 from protobuf._native_message import object_setattr
 
-try:
-    from protobuf_ext import generic_setattr
-
-    # Workaround Python <3.13 prevents calling object.__setattr__ on objects with
-    # a native base class that implements __setattr__.
-    object_setattr = generic_setattr
-except ImportError:
-    object_setattr = object.__setattr__
-
-
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -138,7 +128,7 @@ class Message(BaseMessage[FieldNamesT]):
                 self, key, value.default if isinstance(value, _Unset) else value
             )  # Bypasses Message's __setattr__ which requires a descriptor
 
-    def has_field(self, key: FieldNamesT) -> bool:
+    def has_field(self, key: FieldNamesT, /) -> bool:
         if (boot_unset := getattr(self, "_boot_unset", None)) is None:
             return super().has_field(key)
         # Bootstrap

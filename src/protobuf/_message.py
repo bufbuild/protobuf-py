@@ -193,10 +193,16 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
 
         Args:
             write_unknown_fields: If `True`, unknown fields encountered
-                during parsing are preserved in the output.
+                during parsing are preserved in the output. Extensions are
+                stored as unknown fields, so `False` also omits them.
 
         Returns:
             The serialized binary protobuf bytes.
+
+        Raises:
+            ValueError: If a field holds an invalid value that cannot be serialized.
+            RecursionError: If messages are nested more than 100 levels
+                deep, including when a message contains itself.
         """
         from ._validate import validate  # noqa: PLC0415
 
@@ -579,6 +585,7 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
     def from_json(
         cls,
         json: str | bytes | bytearray,
+        /,
         *,
         ignore_unknown_fields: bool = False,
         registry: Registry | None = None,
@@ -596,7 +603,6 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
                 from JSON format.
 
         Raises:
-            json.JSONDecodeError: If json_source is not valid JSON.
             ValueError: If the JSON cannot be parsed as the Protobuf message.
         """
         msg = cls()
@@ -606,7 +612,9 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         return msg
 
     @classmethod
-    def from_binary(cls, data: Buffer, *, ignore_unknown_fields: bool = False) -> Self:
+    def from_binary(
+        cls, data: Buffer, /, *, ignore_unknown_fields: bool = False
+    ) -> Self:
         """Create a new message by parsing serialized binary data.
 
         To merge into an existing message, use [`merge_from_binary`][].
@@ -614,6 +622,10 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         Args:
             data: Serialized binary protobuf data. Must not be mutated during parsing.
             ignore_unknown_fields: If `True`, unknown fields in the binary data are silently discarded.
+                Extensions are stored as unknown fields, so they are discarded as well.
+
+        Raises:
+            ValueError: If the data is not valid binary protobuf for this message.
         """
         message = cls()
         message._merge_from_binary(data, ignore_unknown_fields=ignore_unknown_fields)

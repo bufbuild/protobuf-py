@@ -1,6 +1,6 @@
 # Design
 
-An idiomatic Protocol Buffers runtime for Python 3, implemented in Python with zero runtime dependencies.
+An idiomatic Protocol Buffers runtime for Python 3, implemented in Python with zero third-party runtime dependencies.
 
 ## Design Principles
 
@@ -11,9 +11,9 @@ This is not a subset — the goal is a complete implementation that can replace 
 The runtime passes the protobuf conformance test suite for both binary and JSON encodings.
 
 **Pure Python core, zero third-party dependencies.**
-There are no required C extensions and no runtime dependencies — install it and use it. A native extension is published
-for major platforms and used transparently, no Rust compiler needed. The native extension only accelerates functions,
-it does not replace the data model, which uses standard Python classes / attributes.
+There are no required C extensions and no third-party runtime dependencies — install it and use it. A native extension
+is published for major platforms and used transparently, no Rust compiler needed. The native extension only accelerates
+functions, it does not replace the data model, which uses standard Python classes / attributes.
 
 **Descriptor-centric.**
 Descriptors are the single source of truth for all runtime behavior — every message and enum carries its own. Serialization, presence tracking, default values, and reflection all dispatch through descriptors rather than generated code, which keeps the generated layer thin and consolidates logic in one place.

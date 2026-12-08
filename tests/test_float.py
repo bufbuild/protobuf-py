@@ -56,5 +56,5 @@ def test_int_coerced() -> None:
 
 def test_int_out_of_range() -> None:
     msg = ImplicitFields(float_field=int(sys.float_info.max) * 10)
-    with pytest.raises(OverflowError):
+    with pytest.raises(ValueError, match="int too large to convert to float"):
         msg.to_binary()

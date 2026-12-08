@@ -40,14 +40,14 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-def get_package_comments(desc: DescFile) -> DescComments:
+def get_package_comments(desc: DescFile, /) -> DescComments:
     """Get comments on the package element in the protobuf source."""
     return _find_comments(
         desc.proto.source_code_info, [_field_number(FileDescriptorProto, "package")]
     )
 
 
-def get_syntax_comments(desc: DescFile) -> DescComments:
+def get_syntax_comments(desc: DescFile, /) -> DescComments:
     """Get comments on the syntax element in the protobuf source."""
     return _find_comments(
         desc.proto.source_code_info, [_field_number(FileDescriptorProto, "syntax")]
@@ -63,6 +63,7 @@ def get_comments(
     | DescMethod
     | DescOneof
     | DescService,
+    /,
 ) -> DescComments:
     """Get comments on the element in the protobuf source."""
     match desc:

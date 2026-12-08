@@ -17,14 +17,8 @@ from dataclasses import dataclass, field as dataclassfield
 from enum import IntEnum
 from typing import TYPE_CHECKING, Literal, TypeAlias, assert_never, cast, final
 
+from ._native_message import initialize_message_type
 from ._wire import WireType
-
-try:
-    from protobuf_ext import initialize_message_type as _initialize_message_type
-
-    initialize_message_type = _initialize_message_type
-except ImportError:
-    initialize_message_type = None
 
 if TYPE_CHECKING:
     import builtins

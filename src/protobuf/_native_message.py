@@ -13,13 +13,43 @@
 # limitations under the License.
 from __future__ import annotations
 
+from importlib.metadata import PackageNotFoundError, version
+
+from ._version import __version__
+
+
+def _check_extension_version() -> None:
+    try:
+        extension_version = version("protobuf-py-ext")
+    except PackageNotFoundError:
+        return
+    if extension_version != __version__:
+        msg = (
+            f"protobuf-py-ext {extension_version} does not match protobuf-py-pure "
+            f"{__version__}. Install matching versions, for example by installing "
+            "protobuf-py."
+        )
+        raise RuntimeError(msg)
+
+
 try:
-    from protobuf_ext import NativeMessage, generic_setattr
+    from protobuf_ext import (
+        NativeMessage,
+        Oneof as NativeOneof,
+        generic_setattr,
+        initialize_message_type as _initialize_message_type,
+    )
+except ImportError:
+    NativeMessageClass = None
+    NativeOneofClass = None
+    initialize_message_type = None
+    object_setattr = object.__setattr__
+else:
+    _check_extension_version()
 
     NativeMessageClass = NativeMessage
+    NativeOneofClass = NativeOneof
+    initialize_message_type = _initialize_message_type
     # Workaround Python <3.13 prevents calling object.__setattr__ on objects with
     # a native base class that implements __setattr__.
     object_setattr = generic_setattr
-except ImportError:
-    NativeMessageClass = None
-    object_setattr = object.__setattr__

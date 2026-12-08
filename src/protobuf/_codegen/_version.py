@@ -18,23 +18,24 @@ import re
 
 from protobuf._version import __version__
 
-_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:rc(\d+))?")
+_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
 def convert_version(version: str) -> tuple[int, ...]:
-    m = _VERSION_RE.fullmatch(version)
+    m = _VERSION_RE.match(version)
     if m is None:
         msg = f"unsupported version format: {version!r}"
         raise ValueError(msg)
-    major, minor, patch, rc = m.groups()
-    # Sort rc before released versions.
-    pre = (0, int(rc)) if rc is not None else (1, 0)
-    return (int(major), int(minor), int(patch), *pre)
+    major, minor, patch = m.groups()
+    # codegen should never break between pre-releases of the same version.
+    # Ignoring suffixes allows releasing a rc supporting a version of
+    # the previous major when possible. This can give users a chance to
+    # update codegen to the rc independently of the runtime upgrade.
+    return (int(major), int(minor), int(patch))
 
 
 def format_version(version: tuple[int, ...]) -> str:
-    major, minor, patch, released, rc = version
-    return f"{major}.{minor}.{patch}" + ("" if released else f"rc{rc}")
+    return ".".join(str(part) for part in version)
 
 
 version_tuple = convert_version(__version__)

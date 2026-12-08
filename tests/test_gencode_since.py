@@ -30,7 +30,7 @@ def test_current_gencode(monkeypatch: pytest.MonkeyPatch) -> None:
     check_gencode_since("1.2.0")
 
 
-@pytest.mark.parametrize("gencode_version", ["1.2.0", "1.3.0"])
+@pytest.mark.parametrize("gencode_version", ["1.2.0", "1.2.0rc1", "1.3.0"])
 def test_new_enough_gencode(
     monkeypatch: pytest.MonkeyPatch, gencode_version: str
 ) -> None:
@@ -38,7 +38,7 @@ def test_new_enough_gencode(
     check_gencode_since("1.2.0")
 
 
-@pytest.mark.parametrize("gencode_version", ["1.0.0", "1.1.9", "1.2.0rc1"])
+@pytest.mark.parametrize("gencode_version", ["1.0.0", "1.1.9", "1.1.9rc1"])
 def test_old_gencode_skips(
     monkeypatch: pytest.MonkeyPatch, gencode_version: str
 ) -> None:

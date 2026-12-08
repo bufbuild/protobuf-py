@@ -14,13 +14,24 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
+from math import copysign
 from typing import Protocol, TypeVar
 
 import pytest
 
-from protobuf import Message, merge_from, merge_from_binary as do_merge_from_binary
+from protobuf import (
+    DescField,
+    DescFieldValueEnum,
+    DescFieldValueScalar,
+    Message,
+    merge_from,
+    merge_from_binary as do_merge_from_binary,
+)
 from protobuf._wire import BinaryWriter, WireType
-from tests.gen.messages_pb import MixedFields
+from tests.gen.enums_pb import Color
+from tests.gen.example_pb import User
+from tests.gen.messages_pb import ImplicitFields, MixedFields
 from tests.gen.scalars_pb import Scalars
 
 T = TypeVar("T", bound=Message)
@@ -50,6 +61,101 @@ def test_scalar_overwrite(merge: MergeFunc) -> None:
 
     merge(msg, other)
     assert msg.explicit_field == 42
+
+
+_IMPLICIT_SET = ImplicitFields(
+    double_field=1.5,
+    float_field=2.5,
+    int32_field=3,
+    int64_field=4,
+    uint32_field=5,
+    uint64_field=6,
+    sint32_field=7,
+    sint64_field=8,
+    fixed32_field=9,
+    fixed64_field=10,
+    sfixed32_field=11,
+    sfixed64_field=12,
+    bool_field=True,
+    string_field="a",
+    bytes_field=b"b",
+    enum_field=Color.RED,
+)
+
+
+@pytest.mark.parametrize("merge", MERGE)
+@pytest.mark.parametrize(
+    "field",
+    [
+        pytest.param(field, id=field.name)
+        for field in ImplicitFields.desc().fields
+        if isinstance(field.value, (DescFieldValueScalar, DescFieldValueEnum))
+    ],
+)
+def test_implicit_zero_in_source_keeps_target(
+    merge: MergeFunc, field: DescField
+) -> None:
+    msg = deepcopy(_IMPLICIT_SET)
+    assert field in msg
+
+    merge(msg, ImplicitFields())
+    assert msg[field] == _IMPLICIT_SET[field]
+
+
+@pytest.mark.parametrize("merge", MERGE)
+def test_implicit_set_in_source_overwrites_target(merge: MergeFunc) -> None:
+    msg = ImplicitFields(int32_field=1, string_field="keep", enum_field=Color.RED)
+    other = ImplicitFields(int32_field=2, enum_field=Color.GREEN)
+
+    merge(msg, other)
+    assert msg == ImplicitFields(
+        int32_field=2, string_field="keep", enum_field=Color.GREEN
+    )
+
+
+@pytest.mark.parametrize("merge", MERGE)
+@pytest.mark.parametrize(
+    "field",
+    [
+        pytest.param(field, id=field.name)
+        for field in ImplicitFields.desc().fields
+        if field.name in ("float_field", "double_field")
+    ],
+)
+def test_implicit_negative_zero_in_source_overwrites_target(
+    merge: MergeFunc, field: DescField
+) -> None:
+    # Negative zero is not the zero value, so it is set in the source.
+    msg = deepcopy(_IMPLICIT_SET)
+    other = ImplicitFields()
+    other[field] = -0.0
+
+    merge(msg, other)
+    assert msg[field] == 0.0
+    assert copysign(1, msg[field]) == -1
+
+
+@pytest.mark.parametrize("merge", MERGE)
+def test_mixed_implicit_zero_in_source_keeps_target(merge: MergeFunc) -> None:
+    msg = MixedFields(implicit_field=1, implicit_enum_field=MixedFields.E.ONE)
+    other = MixedFields(explicit_field=2, repeated_field=["a"])
+
+    merge(msg, other)
+    assert msg == MixedFields(
+        explicit_field=2,
+        implicit_field=1,
+        repeated_field=["a"],
+        implicit_enum_field=MixedFields.E.ONE,
+    )
+
+
+@pytest.mark.parametrize("merge", MERGE)
+def test_nested_implicit_zero_in_source_keeps_target(merge: MergeFunc) -> None:
+    msg = User(first_name="a", manager=User(first_name="b", last_name="c"))
+    other = User(manager=User(first_name="d"))
+
+    merge(msg, other)
+    assert msg == User(first_name="a", manager=User(first_name="d", last_name="c"))
 
 
 @pytest.mark.parametrize("merge", MERGE)

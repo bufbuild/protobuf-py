@@ -1077,6 +1077,19 @@ def test_to_json_exceeds_recursion_limit() -> None:
         msg.to_json()
 
 
+def test_from_json_equals_recursion_limit() -> None:
+    msg = generate_recursive(100)
+    assert Recursive.from_json(msg.to_json()) == msg
+
+
+def test_from_json_exceeds_recursion_limit() -> None:
+    text = '{"recursive": ' + generate_recursive(100).to_json() + "}"
+    with pytest.raises(
+        ValueError, match="exceeded maximum recursion depth 100 while parsing message"
+    ):
+        Recursive.from_json(text)
+
+
 def test_to_json_cyclic_message() -> None:
     msg = Recursive()
     msg.recursive = msg

@@ -13,8 +13,9 @@
 # limitations under the License.
 from __future__ import annotations
 
-from contextlib import suppress
 from typing import Final, Generic, TypeVar, final
+
+from ._native_message import NativeOneofClass
 
 __all__ = ["Oneof"]
 
@@ -74,9 +75,7 @@ class Oneof(Generic[C_co, V_co]):  # noqa: PLW1641
         return (type(self), (self.field, self.value))
 
 
-with suppress(ImportError):
-    import protobuf_ext
-
+if NativeOneofClass is not None:
     # Assigning to globals ensures docs / type checking pick up the rich Python type
     # while runtime uses the native implementation.
-    globals()["Oneof"] = protobuf_ext.Oneof
+    globals()["Oneof"] = NativeOneofClass

@@ -32,10 +32,17 @@ class TestConvertVersion:
     @pytest.mark.parametrize(
         ("version", "expected"),
         [
-            pytest.param("1.2.3", (1, 2, 3, 1, 0), id="release"),
-            pytest.param("0.7.0", (0, 7, 0, 1, 0), id="zero_major"),
-            pytest.param("1.2.3rc1", (1, 2, 3, 0, 1), id="rc"),
-            pytest.param("10.20.30rc40", (10, 20, 30, 0, 40), id="multi_digit"),
+            pytest.param("1.2.3", (1, 2, 3), id="release"),
+            pytest.param("0.7.0", (0, 7, 0), id="zero_major"),
+            pytest.param("1.2.3rc1", (1, 2, 3), id="rc"),
+            pytest.param("10.20.30rc40", (10, 20, 30), id="multi_digit"),
+            pytest.param("1.2.3a1", (1, 2, 3), id="alpha"),
+            pytest.param("1.2.3b1", (1, 2, 3), id="beta"),
+            pytest.param("1.2.3.dev1", (1, 2, 3), id="dev"),
+            pytest.param("1.2.3.post1", (1, 2, 3), id="post"),
+            pytest.param("1.2.3rc1+local", (1, 2, 3), id="local"),
+            pytest.param("1.2.3-rc1", (1, 2, 3), id="hyphen_rc"),
+            pytest.param("1.2.3.4", (1, 2, 3), id="four_parts"),
         ],
     )
     def test_convert(self, version: str, expected: tuple[int, ...]) -> None:
@@ -45,15 +52,8 @@ class TestConvertVersion:
         "version",
         [
             pytest.param("1.2", id="two_parts"),
-            pytest.param("1.2.3.4", id="four_parts"),
             pytest.param("v1.2.3", id="v_prefix"),
-            pytest.param("1.2.3a1", id="alpha"),
-            pytest.param("1.2.3b1", id="beta"),
-            pytest.param("1.2.3.dev1", id="dev"),
-            pytest.param("1.2.3.post1", id="post"),
-            pytest.param("1.2.3rc1+local", id="local"),
-            pytest.param("1.2.3-rc1", id="hyphen_rc"),
-            pytest.param("1.2.3rc", id="rc_without_number"),
+            pytest.param("1.2.x", id="non_numeric_patch"),
             pytest.param("", id="empty"),
         ],
     )
@@ -61,29 +61,23 @@ class TestConvertVersion:
         with pytest.raises(ValueError, match="unsupported version format"):
             convert_version(version)
 
-    @pytest.mark.parametrize("version", ["1.2.3", "0.7.0", "1.2.3rc1", "10.20.30rc40"])
-    def test_format_roundtrip(self, version: str) -> None:
-        assert format_version(convert_version(version)) == version
+    @pytest.mark.parametrize(
+        ("version", "expected"),
+        [
+            pytest.param("1.2.3", "1.2.3", id="release"),
+            pytest.param("1.2.3rc1", "1.2.3", id="rc"),
+            pytest.param("1.2.3.dev1", "1.2.3", id="dev"),
+        ],
+    )
+    def test_format(self, version: str, expected: str) -> None:
+        assert format_version(convert_version(version)) == expected
 
-    def test_ordering(self) -> None:
-        versions = [
-            "1.0.1",
-            "1.0.0",
-            "1.0.1rc1",
-            "1.0.0rc2",
-            "0.9.9",
-            "1.0.0rc1",
-            "2.0.0rc1",
-        ]
-        assert sorted(versions, key=convert_version) == [
-            "0.9.9",
-            "1.0.0rc1",
-            "1.0.0rc2",
-            "1.0.0",
-            "1.0.1rc1",
-            "1.0.1",
-            "2.0.0rc1",
-        ]
+    def test_suffix_equals_release(self) -> None:
+        assert convert_version("1.0.0rc1") == convert_version("1.0.0")
+        assert convert_version("1.0.0rc1") == convert_version("1.0.0rc2")
+        assert convert_version("1.0.0.dev3") == convert_version("1.0.0")
+        assert convert_version("1.0.0rc1") > convert_version("0.9.9")
+        assert convert_version("1.0.0rc1") < convert_version("1.0.1")
 
 
 @pytest.mark.usefixtures("runtime_version")
@@ -93,9 +87,11 @@ class TestCheckVersion:
         [
             pytest.param("1.4.0", id="same"),
             pytest.param("1.4.0rc1", id="same_rc"),
+            pytest.param("1.4.0.dev1", id="same_dev"),
             pytest.param("1.3.9", id="older_patch"),
             pytest.param("1.2.0", id="older_minor"),
             pytest.param("1.0.0", id="minimum"),
+            pytest.param("1.0.0rc1", id="minimum_rc"),
         ],
     )
     def test_compatible(self, codegen_version: str) -> None:
@@ -123,7 +119,7 @@ class TestCheckVersion:
         [
             pytest.param("0.9.9", id="older_minor"),
             pytest.param("0.0.0", id="zero"),
-            pytest.param("1.0.0rc1", id="minimum_rc"),
+            pytest.param("0.9.9rc1", id="older_rc"),
         ],
     )
     def test_older_than_minimum(self, codegen_version: str) -> None:
@@ -135,7 +131,7 @@ class TestCheckVersion:
 
     def test_unsupported_format(self) -> None:
         with pytest.raises(ValueError, match="unsupported version format"):
-            check_version("1.4.0.dev1")
+            check_version("1.4")
 
 
 class TestRuntimeRc:
@@ -149,6 +145,8 @@ class TestRuntimeRc:
         "codegen_version",
         [
             pytest.param("1.4.0rc1", id="same_rc"),
+            pytest.param("1.4.0rc2", id="later_rc"),
+            pytest.param("1.4.0", id="release_of_same_version"),
             pytest.param("1.3.0", id="older_release"),
         ],
     )
@@ -158,8 +156,8 @@ class TestRuntimeRc:
     @pytest.mark.parametrize(
         "codegen_version",
         [
-            pytest.param("1.4.0", id="release_of_same_version"),
-            pytest.param("1.4.0rc2", id="later_rc"),
+            pytest.param("1.4.1", id="newer_patch"),
+            pytest.param("1.5.0rc1", id="newer_minor_rc"),
         ],
     )
     def test_newer_than_runtime(self, codegen_version: str) -> None:
@@ -170,13 +168,10 @@ class TestRuntimeRc:
             check_version(codegen_version)
 
 
-def test_minimum_rc_is_older_than_minimum() -> None:
-    """An rc of the minimum version is older than the minimum, whatever it is."""
-    major, minor, patch, *_ = _version.min_codegen_version
-    with pytest.raises(
-        RuntimeError, match="is older than the minimum required version"
-    ):
-        check_version(f"{major}.{minor}.{patch}rc1")
+def test_minimum_rc_is_compatible() -> None:
+    """An rc of the minimum version is accepted, whatever the minimum is."""
+    major, minor, patch = _version.min_codegen_version
+    check_version(f"{major}.{minor}.{patch}rc1")
 
 
 def test_installed_version_is_compatible() -> None:
