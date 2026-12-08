@@ -970,18 +970,18 @@ fn format_duration(seconds: i64, nanos: i32) -> PyResult<String> {
     buffa_wkt::fmt_duration(seconds, nanos).map_err(PyValueError::new_err)
 }
 
-// Workaround buffa accepting `+` in any numeric component of a timestamp by scanning
-// for it at the indexes it can appear at.
+// Workaround buffa accepting a sign in any numeric component of a timestamp by
+// scanning for one at the indexes it can appear at.
 fn has_signed_number(text: &str) -> bool {
     let bytes = text.as_bytes();
-    let plus_at = |index: usize| bytes.get(index) == Some(&b'+');
+    let sign_at = |index: usize| matches!(bytes.get(index), Some(b'+' | b'-'));
     // The year, month, day, hour, minute, and second.
-    if [0, 5, 8, 11, 14, 17].into_iter().any(plus_at) {
+    if [0, 5, 8, 11, 14, 17].into_iter().any(sign_at) {
         return true;
     }
     // The hours and minutes of an offset like +01:00.
     let len = bytes.len();
-    !text.ends_with('Z') && len >= 6 && (plus_at(len - 5) || plus_at(len - 2))
+    !text.ends_with('Z') && len >= 6 && (sign_at(len - 5) || sign_at(len - 2))
 }
 
 fn parse_timestamp(type_name: &str, text: &str) -> PyResult<(i64, i32)> {
