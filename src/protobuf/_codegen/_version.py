@@ -18,7 +18,7 @@ import re
 
 from protobuf._version import __version__
 
-_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:rc(\d+))?")
+_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:rc\d+)?")
 
 
 def _convert_version(version: str) -> tuple[int, ...]:
@@ -26,10 +26,16 @@ def _convert_version(version: str) -> tuple[int, ...]:
     if m is None:
         msg = f"unsupported version format: {version!r}"
         raise ValueError(msg)
-    major, minor, patch, rc = m.groups()
-    # Sort rc before released versions.
-    pre = (0, int(rc)) if rc is not None else (1, 0)
-    return (int(major), int(minor), int(patch), *pre)
+    major, minor, patch = m.groups()
+    # codegen should never break between pre-releases of the same version.
+    # Ignoring suffixes allows releasing a rc supporting a version of
+    # the previous major when possible. This can give users a chance to
+    # update codegen to the rc independently of the runtime upgrade.
+    return (int(major), int(minor), int(patch))
+
+
+def _format_version(version: tuple[int, ...]) -> str:
+    return ".".join(str(part) for part in version)
 
 
 _version_tuple = _convert_version(__version__)
@@ -41,7 +47,7 @@ def check_version(codegen_version: str) -> None:
     """Checks the protoc-gen-py version used to generate code is compatible with the current runtime."""
     codegen_version_tuple = _convert_version(codegen_version)
     if codegen_version_tuple < _min_codegen_version:
-        msg = f"codegen version {codegen_version} is older than the minimum required version {_min_codegen_version}. Update protoc-gen-py."
+        msg = f"codegen version {codegen_version} is older than the minimum required version {_format_version(_min_codegen_version)}. Update protoc-gen-py."
         raise RuntimeError(msg)
     if codegen_version_tuple > _version_tuple:
         msg = f"codegen version {codegen_version} is newer than the installed protobuf-py version {__version__}. Update protobuf-py."
