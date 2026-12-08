@@ -18,11 +18,11 @@ import re
 
 from protobuf._version import __version__
 
-_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:rc\d+)?")
+_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
 def _convert_version(version: str) -> tuple[int, ...]:
-    m = _VERSION_RE.fullmatch(version)
+    m = _VERSION_RE.match(version)
     if m is None:
         msg = f"unsupported version format: {version!r}"
         raise ValueError(msg)

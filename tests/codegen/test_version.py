@@ -36,6 +36,13 @@ class TestConvertVersion:
             pytest.param("0.7.0", (0, 7, 0), id="zero_major"),
             pytest.param("1.2.3rc1", (1, 2, 3), id="rc"),
             pytest.param("10.20.30rc40", (10, 20, 30), id="multi_digit"),
+            pytest.param("1.2.3a1", (1, 2, 3), id="alpha"),
+            pytest.param("1.2.3b1", (1, 2, 3), id="beta"),
+            pytest.param("1.2.3.dev1", (1, 2, 3), id="dev"),
+            pytest.param("1.2.3.post1", (1, 2, 3), id="post"),
+            pytest.param("1.2.3rc1+local", (1, 2, 3), id="local"),
+            pytest.param("1.2.3-rc1", (1, 2, 3), id="hyphen_rc"),
+            pytest.param("1.2.3.4", (1, 2, 3), id="four_parts"),
         ],
     )
     def test_convert(self, version: str, expected: tuple[int, ...]) -> None:
@@ -45,15 +52,8 @@ class TestConvertVersion:
         "version",
         [
             pytest.param("1.2", id="two_parts"),
-            pytest.param("1.2.3.4", id="four_parts"),
             pytest.param("v1.2.3", id="v_prefix"),
-            pytest.param("1.2.3a1", id="alpha"),
-            pytest.param("1.2.3b1", id="beta"),
-            pytest.param("1.2.3.dev1", id="dev"),
-            pytest.param("1.2.3.post1", id="post"),
-            pytest.param("1.2.3rc1+local", id="local"),
-            pytest.param("1.2.3-rc1", id="hyphen_rc"),
-            pytest.param("1.2.3rc", id="rc_without_number"),
+            pytest.param("1.2.x", id="non_numeric_patch"),
             pytest.param("", id="empty"),
         ],
     )
@@ -61,9 +61,10 @@ class TestConvertVersion:
         with pytest.raises(ValueError, match="unsupported version format"):
             _convert_version(version)
 
-    def test_rc_equals_release(self) -> None:
+    def test_suffix_equals_release(self) -> None:
         assert _convert_version("1.0.0rc1") == _convert_version("1.0.0")
         assert _convert_version("1.0.0rc1") == _convert_version("1.0.0rc2")
+        assert _convert_version("1.0.0.dev3") == _convert_version("1.0.0")
         assert _convert_version("1.0.0rc1") > _convert_version("0.9.9")
         assert _convert_version("1.0.0rc1") < _convert_version("1.0.1")
 
@@ -75,6 +76,7 @@ class TestCheckVersion:
         [
             pytest.param("1.4.0", id="same"),
             pytest.param("1.4.0rc1", id="same_rc"),
+            pytest.param("1.4.0.dev1", id="same_dev"),
             pytest.param("1.3.9", id="older_patch"),
             pytest.param("1.2.0", id="older_minor"),
             pytest.param("1.0.0", id="minimum"),
@@ -118,7 +120,7 @@ class TestCheckVersion:
 
     def test_unsupported_format(self) -> None:
         with pytest.raises(ValueError, match="unsupported version format"):
-            check_version("1.4.0.dev1")
+            check_version("1.4")
 
 
 class TestRuntimeRc:
