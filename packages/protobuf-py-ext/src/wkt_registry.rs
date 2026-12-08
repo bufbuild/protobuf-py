@@ -182,7 +182,7 @@ impl WktAny {
         message: &Bound<'py, NativeMessage>,
         src: &mut R,
         opts: &FromJsonOpts,
-        _depth: usize,
+        depth: usize,
     ) -> PyResult<()> {
         let py = src.py();
         let message_type_name = &marshaler.type_name;
@@ -238,12 +238,12 @@ impl WktAny {
                 .get_item("value")?
                 .unwrap_or_else(|| py.None().into_bound(py));
             let mut sub = PyTreeSource::new(py, value);
-            read_message(inner_marshaler, &inner_msg, &mut sub, opts, 1)?;
+            read_message(inner_marshaler, &inner_msg, &mut sub, opts, depth + 1)?;
         } else {
             let copy = dict.copy()?;
             copy.del_item("@type")?;
             let mut sub = PyTreeSource::new(py, copy.into_any());
-            read_message(inner_marshaler, &inner_msg, &mut sub, opts, 1)?;
+            read_message(inner_marshaler, &inner_msg, &mut sub, opts, depth + 1)?;
         }
 
         // Any.pack

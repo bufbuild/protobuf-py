@@ -27,6 +27,7 @@ use crate::{
 };
 
 const DEPTH_LIMIT: usize = 100;
+const JSON_VALUE_DEPTH_LIMIT: usize = 200;
 const INT32_MIN: i64 = -(1 << 31);
 const INT32_MAX: i64 = 1 << 31;
 const UINT32_MAX: i64 = 1 << 32;
@@ -836,6 +837,18 @@ fn read_extension<'py, R: JsonSource<'py>>(
 
 /// Materializes the next JSON value as a Python object.
 pub(crate) fn read_json_value<'py, R: JsonSource<'py>>(src: &mut R) -> PyResult<Bound<'py, PyAny>> {
+    read_nested_json_value(src, 0)
+}
+
+fn read_nested_json_value<'py, R: JsonSource<'py>>(
+    src: &mut R,
+    depth: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    if depth > JSON_VALUE_DEPTH_LIMIT {
+        return Err(PyValueError::new_err(format!(
+            "exceeded maximum nesting depth {JSON_VALUE_DEPTH_LIMIT} while parsing JSON value"
+        )));
+    }
     let py = src.py();
     match src.peek()? {
         JsonKind::Null => {
@@ -848,7 +861,7 @@ pub(crate) fn read_json_value<'py, R: JsonSource<'py>>(src: &mut R) -> PyResult<
         JsonKind::Array => {
             let list = PyList::empty(py);
             src.for_each_array_item(|src| {
-                list.append(read_json_value(src)?)?;
+                list.append(read_nested_json_value(src, depth + 1)?)?;
                 Ok(())
             })?;
             Ok(list.into_any())
@@ -856,7 +869,7 @@ pub(crate) fn read_json_value<'py, R: JsonSource<'py>>(src: &mut R) -> PyResult<
         JsonKind::Object => {
             let dict = PyDict::new(py);
             src.for_each_object_key(|key, src| {
-                let value = read_json_value(src)?;
+                let value = read_nested_json_value(src, depth + 1)?;
                 dict.set_item(PyString::new(py, key), value)?;
                 Ok(())
             })?;

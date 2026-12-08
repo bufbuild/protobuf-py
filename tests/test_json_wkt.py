@@ -601,6 +601,58 @@ def test_from_json_recursion_limit(
         message_from_json_value(message_type, json.loads(too_deep))
 
 
+def _nested_any(depth: int) -> str:
+    any_url = "type.googleapis.com/google.protobuf.Any"
+    value_url = "type.googleapis.com/google.protobuf.Value"
+    return (
+        f'{{"@type":"{any_url}","value":' * depth
+        + f'{{"@type":"{value_url}","value":1}}'
+        + "}" * depth
+    )
+
+
+def test_any_from_json_recursion_limit() -> None:
+    registry = Registry(AnyMsg, Value)
+    max_depth = 99
+    msg = AnyMsg.from_json(_nested_any(max_depth), registry=registry)
+    assert (
+        message_from_json_value(
+            AnyMsg, json.loads(_nested_any(max_depth)), registry=registry
+        )
+        == msg
+    )
+
+    too_deep = _nested_any(max_depth + 1)
+    with pytest.raises(
+        ValueError, match="exceeded maximum recursion depth 100 while parsing message"
+    ):
+        AnyMsg.from_json(too_deep, registry=registry)
+    with pytest.raises(
+        ValueError, match="exceeded maximum recursion depth 100 while parsing message"
+    ):
+        message_from_json_value(AnyMsg, json.loads(too_deep), registry=registry)
+
+
+@pytest.mark.parametrize(
+    ("message_type", "json_str"),
+    [
+        pytest.param(AnyMsg, _nested_any(100_000), id="Any-anys"),
+        pytest.param(AnyMsg, _nested_objects(100_000), id="Any-objects"),
+        pytest.param(Scalars, _nested_lists(100_000), id="message-lists"),
+        pytest.param(Timestamp, _nested_lists(100_000), id="Timestamp-lists"),
+        pytest.param(Int32Value, _nested_lists(100_000), id="Int32Value-lists"),
+        pytest.param(FieldMask, _nested_lists(100_000), id="FieldMask-lists"),
+        pytest.param(Struct, _nested_objects(100_000), id="Struct-objects"),
+    ],
+)
+def test_from_json_far_too_deep(message_type: type[Message], json_str: str) -> None:
+    with pytest.raises(
+        ValueError,
+        match=r"recursion limit exceeded|exceeded maximum (nesting|recursion) depth",
+    ):
+        message_type.from_json(json_str, registry=Registry(AnyMsg, Value))
+
+
 @pytest.mark.parametrize(
     ("json_str", "error_type", "match"),
     [

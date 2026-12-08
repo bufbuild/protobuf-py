@@ -146,12 +146,16 @@ def parse_json_text(text: str) -> JsonValue:
 
     # A parse_int hook makes json.loads slower, so only use it when the text
     # may contain -0.
-    value = loads(
-        text,
-        object_pairs_hook=_object_from_pairs,
-        parse_constant=reject_constant,
-        parse_int=_parse_json_int if _NEGATIVE_ZERO.search(text) else None,
-    )
+    try:
+        value = loads(
+            text,
+            object_pairs_hook=_object_from_pairs,
+            parse_constant=reject_constant,
+            parse_int=_parse_json_int if _NEGATIVE_ZERO.search(text) else None,
+        )
+    except RecursionError:
+        msg = "recursion limit exceeded"
+        raise JSONDecodeError(msg, text, 0) from None
     # Walking the parsed value is slow, so only do it when the text has a
     # surrogate escape.
     if (escape := _SURROGATE_ESCAPE.search(text)) and _has_surrogate(value):
