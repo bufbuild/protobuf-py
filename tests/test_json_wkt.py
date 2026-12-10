@@ -166,6 +166,7 @@ def test_duration(seconds: int, nanos: int, expected: str) -> None:
             ["user.display_name", "photo"], "user.displayName,photo", id="with_paths"
         ),
         pytest.param([], "", id="empty"),
+        pytest.param(["caf\u00c9_au_lait"], "caf\u00c9AuLait", id="non-ascii"),
     ],
 )
 def test_field_mask(paths: list[str], expected: str) -> None:
@@ -455,8 +456,9 @@ def test_field_mask_to_json_paths(paths: list[str], expected: str) -> None:
         "foo_3_bar",
         "foo__bar",
         "foo_",
-        # An uppercase letter without a lowercase form.
+        "foo_\u00e9",
         "foo_\u03d4",
+        "foo_\u058b",
     ],
 )
 def test_field_mask_to_json_irreversible(path: str) -> None:
