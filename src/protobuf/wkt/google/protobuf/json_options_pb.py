@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
 
 _DESC = file_desc(
-    b'\n"google/protobuf/json_options.proto\x12\x02pb\x1a,google/protobuf/json_enumvalue_options.protoP\x00B\x1a\n\x18com.google.protobuf.utilb\x08editionsp\xe9\x07',
+    b'\n"google/protobuf/json_options.proto\x12\x02pb\x1a,google/protobuf/json_enumvalue_options.protoP\x00BJ\n\x18com.google.protobuf.utilZ.google.golang.org/protobuf/types/jsonoptionspbb\x08editionsp\xe9\x07',
     [json_enumvalue_options_pb.desc()],
     {},
 )
