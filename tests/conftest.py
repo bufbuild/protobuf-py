@@ -107,8 +107,6 @@ def pytest_xdist_make_scheduler(
 @pytest.fixture
 def protoc(monkeypatch: pytest.MonkeyPatch) -> Protoc:
     """Fixture providing a :class:`Protoc` for compiling proto source."""
-    # protoc has no wheels for some platforms scripts/check_wheels.py runs on.
-    pytest.importorskip("protoc")
     from tests._protoc import Protoc  # noqa: PLC0415
 
     return Protoc(monkeypatch)
