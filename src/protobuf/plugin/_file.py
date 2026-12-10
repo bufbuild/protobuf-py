@@ -228,12 +228,12 @@ class File:
         Examples:
             ```python
             with f.before_imports():
-                f.print(Module("protobuf._codegen").ident("check_version"), '("1.0.0")')
+                f.print(Module("myplugin._codegen").ident("check_version"), '("1.0.0")')
 
             # Output:
             # from __future__ import annotations
             #
-            # from protobuf._codegen import check_version
+            # from myplugin._codegen import check_version
             #
             # check_version("1.0.0")
             #
