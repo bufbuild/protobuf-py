@@ -20,3 +20,9 @@ build:windows --extra_execution_platforms=//:windows_clang_cl --host_platform=//
 # fully_static_link has no effect with clang-cl, so statically link the MSVC
 # runtime to not require the Visual C++ Redistributable.
 build:windows --features=static_link_msvcrt
+# clang-cl crashes on the alignment directive in upb's arm64 assembly
+# (llvm/llvm-project#47432). upb skips it when __SEH__ is defined, which clang
+# only does for MinGW. Remove once protobuf is v38 or later, which also skips it
+# for _WIN32 (protocolbuffers/protobuf@849e1cbf91).
+build:windows --per_file_copt=external/protobuf\+/upb/wire/internal/encoder\.c@-D__SEH__
+build:windows --host_per_file_copt=external/protobuf\+/upb/wire/internal/encoder\.c@-D__SEH__
