@@ -36,6 +36,22 @@ impl BitSet {
         }
     }
 
+    /// Changes the storage to what `new` would use for `max_field_number`,
+    /// keeping the set bits. Used for bootstrap protos, which are created
+    /// before their maximum field number is known.
+    pub(crate) fn resize(&self, max_field_number: u32) {
+        let inner = &mut *self.inner.lock().unwrap();
+        if let BitSetInner::Set(set) = inner
+            && max_field_number < INLINE_BITS
+        {
+            let mut bits: BitArr!(for INLINE_BITS as usize) = BitArray::ZERO;
+            for &field_number in set.iter() {
+                bits.set(field_number as usize, true);
+            }
+            *inner = BitSetInner::Inline(bits);
+        }
+    }
+
     pub(crate) fn set(&self, field_number: u32, bit: bool) {
         let inner = &mut *self.inner.lock().unwrap();
         match inner {
@@ -87,25 +103,7 @@ impl BitSet {
             (BitSetInner::Set(set), BitSetInner::Set(other_set)) => {
                 set.extend(other_set);
             }
-            // Bootstrap messages are created before their marshaler is known
-            // and always use a set, while later instances of the same type
-            // may be inline.
-            #[allow(clippy::cast_possible_truncation, reason = "inline bits fit u32")]
-            (BitSetInner::Set(set), BitSetInner::Inline(other_bits)) => {
-                set.extend(other_bits.iter_ones().map(|i| i as u32));
-            }
-            (BitSetInner::Inline(bits), BitSetInner::Set(other_set)) => {
-                if other_set.iter().all(|&i| i < INLINE_BITS) {
-                    for &i in other_set {
-                        bits.set(i as usize, true);
-                    }
-                } else {
-                    #[allow(clippy::cast_possible_truncation, reason = "inline bits fit u32")]
-                    let mut set: HashSet<u32> = bits.iter_ones().map(|i| i as u32).collect();
-                    set.extend(other_set);
-                    *inner = BitSetInner::Set(set);
-                }
-            }
+            _ => unreachable!("incompatible bitset types when copying. This is a bug in protobuf"),
         }
     }
 }

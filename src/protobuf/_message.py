@@ -790,6 +790,9 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
     def _clear_field_number_present(self, number: int) -> None:
         self._present.discard(number)
 
+    def _finish_boot(self) -> None:
+        """Finishes setting up a bootstrap message. Overridden by native code."""
+
     def _get_or_init_unknown_fields(self) -> dict[int, list[bytes]]:
         if (uf := self._unknown_fields) is None:
             uf = {}

@@ -594,10 +594,9 @@ impl FieldParser {
                     && !existing.is_none()
                 {
                     let existing = existing.cast_into::<NativeMessage>()?;
-                    // Assignment does not check message types, so the field
-                    // may hold a message of another type. Merge with that
-                    // message's own marshaler, instead of reading its slots with the
-                    // field type's layout.
+                    // Assignment doesn't check message types, so the field may hold a
+                    // different message type. Parse into it with its own marshaler,
+                    // since the field's marshaler would use the wrong layout.
                     if !existing.is_instance(marshaler.python_type.bind(py))? {
                         own_marshaler = NativeMessage::get_marshaler(&existing)?;
                         marshaler = &own_marshaler;

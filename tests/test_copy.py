@@ -522,7 +522,7 @@ def test_copy_with_unknown_fields(copy_func: Callable[[Any], Any]) -> None:
 
 @pytest.mark.parametrize("copy_func", [copy.copy, copy.deepcopy])
 def test_copy_bootstrap_message(copy_func: Callable[[Any], Any]) -> None:
-    """Bootstrap descriptor protos track presence differently from later instances."""
+    """Copies a descriptor proto created during bootstrap."""
     proto = FileDescriptorProto.desc().file.proto
     assert proto is not None
     copied = copy_func(proto)

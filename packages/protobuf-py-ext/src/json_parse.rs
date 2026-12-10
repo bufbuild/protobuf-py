@@ -267,10 +267,9 @@ fn read_singular<'py, R: JsonSource<'py>>(
             let target = match existing {
                 Some(value) if !value.is_none() => {
                     let value = value.cast_into::<NativeMessage>()?;
-                    // Assignment does not check message types, so the field
-                    // may hold a message of another type. Merge with that
-                    // message's own marshaler instead of reading its slots with the
-                    // field type's layout.
+                    // Assignment doesn't check message types, so the field may hold a
+                    // different message type. Parse into it with its own marshaler,
+                    // since the field's marshaler would use the wrong layout.
                     if !value.is_instance(inner.python_type.bind(py))? {
                         own_marshaler = NativeMessage::get_marshaler(&value)?;
                         inner = &own_marshaler;
