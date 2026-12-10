@@ -28,6 +28,9 @@ from protobuf import (
     merge_from_binary,
 )
 from protobuf._wire import BinaryWriter, WireType
+from protobuf.wkt import Empty
+from protobuf.wkt.google.protobuf.source_context_pb import SourceContext
+from protobuf.wkt.google.protobuf.type_pb import Type
 
 from .gen.delimited_encoding_pb import DelimitedEncoding
 from .gen.enums_pb import ClosedColor, EnumMessage
@@ -531,3 +534,11 @@ class TestWireTypeMismatch:
         # Should be enough to check every field is there without asserting the content.
         assert msg._unknown_fields is not None
         assert {2, 3} == set(msg._unknown_fields.keys())
+
+
+def test_merge_into_message_field_holding_other_type() -> None:
+    msg = Type(source_context=Empty())  # pyright: ignore[reportArgumentType]  # ty: ignore[invalid-argument-type]
+    payload = SourceContext(file_name="hello world").to_binary()
+    merge_from_binary(msg, _wrap_length_delimited(5, payload))
+    assert type(msg.source_context) is Empty
+    assert msg.source_context.to_binary() == payload

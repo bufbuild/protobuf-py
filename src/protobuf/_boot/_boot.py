@@ -76,7 +76,8 @@ def _fill_presence(msg: Message) -> None:
     Bootstrap construction writes field values straight into storage,
     bypassing ``Message.__setattr__``, so presence for explicit-presence
     fields is never recorded, which causes marshaling to fail. We go through
-    the message after descriptor initialization to fill presence.
+    the message after descriptor initialization to fill presence and finish
+    setting it up.
 
     We can fill presence by simply traversing FileDescriptorProto for
     descriptor.proto since all bootstrapped protos are children of it.
@@ -101,6 +102,7 @@ def _fill_presence(msg: Message) -> None:
         if field._requires_presence:
             msg._set_field_number_present(field.number)
     object_setattr(msg, "_boot_unset", None)
+    msg._finish_boot()
 
 
 class Message(BaseMessage[FieldNamesT]):
