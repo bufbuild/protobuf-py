@@ -267,14 +267,14 @@ fn write_field_mask_path(path: &str, out: &mut String) -> PyResult<()> {
     };
     let mut after_underscore = false;
     for c in path.chars() {
-        if c.is_uppercase() {
+        if c.is_ascii_uppercase() {
             return Err(irreversible());
         }
         if after_underscore {
-            if !c.is_lowercase() {
+            if !c.is_ascii_lowercase() {
                 return Err(irreversible());
             }
-            out.extend(c.to_uppercase());
+            out.push(c.to_ascii_uppercase());
             after_underscore = false;
         } else if c == '_' {
             after_underscore = true;
@@ -286,6 +286,20 @@ fn write_field_mask_path(path: &str, out: &mut String) -> PyResult<()> {
         return Err(irreversible());
     }
     Ok(())
+}
+
+/// Converts a lowerCamelCase `FieldMask` path from JSON to `snake_case`.
+fn field_mask_path_from_json(path: &str) -> String {
+    let mut out = String::with_capacity(path.len() + 4);
+    for c in path.chars() {
+        if c.is_ascii_uppercase() {
+            out.push('_');
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// `google.protobuf.FieldMask`.
@@ -343,7 +357,7 @@ impl WktFieldMask {
                         marshaler.type_name
                     )));
                 }
-                paths.append(buffa_wkt::camel_to_snake(part))?;
+                paths.append(field_mask_path_from_json(part))?;
             }
             Ok(())
         })
