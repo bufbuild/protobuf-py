@@ -13,7 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
-from dataclasses import dataclass, field as dataclassfield
+from dataclasses import InitVar, dataclass, field as dataclassfield
 from enum import IntEnum
 from typing import TYPE_CHECKING, Literal, TypeAlias, assert_never, cast, final
 
@@ -120,6 +120,9 @@ class DescFile:
         proto: The compiler-generated descriptor.
     """
 
+    # Required so that only the runtime constructs descriptors.
+    _internal_use_only: InitVar[Literal[True]]
+
     edition: Edition
     name: str
     dependencies: Sequence[DescFile]
@@ -151,6 +154,9 @@ class DescEnum:
         deprecated: Marked as deprecated in the protobuf source.
         proto: The compiler-generated descriptor.
     """
+
+    # Required so that only the runtime constructs descriptors.
+    _internal_use_only: InitVar[Literal[True]]
 
     type_name: str
     name: str
@@ -212,6 +218,9 @@ class DescEnumValue:
         proto: The compiler-generated descriptor.
     """
 
+    # Required so that only the runtime constructs descriptors.
+    _internal_use_only: InitVar[Literal[True]]
+
     name: str
     local_name: str
     parent: DescEnum
@@ -248,6 +257,9 @@ class DescMessage:
         deprecated: Marked as deprecated in the protobuf source.
         proto: The compiler-generated descriptor.
     """
+
+    # Required so that only the runtime constructs descriptors.
+    _internal_use_only: InitVar[Literal[True]]
 
     type_name: str
     name: str
@@ -567,6 +579,9 @@ class DescField:
         proto: The compiler-generated descriptor.
     """
 
+    # Required so that only the runtime constructs descriptors.
+    _internal_use_only: InitVar[Literal[True]]
+
     name: str
     value: DescFieldValue
     parent: DescMessage
@@ -577,7 +592,7 @@ class DescField:
     presence: FieldPresence
     proto: FieldDescriptorProto
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, _internal_use_only: Literal[True]) -> None:
         match self.value:
             case DescFieldValueScalar(scalar=scalar):
                 wire_type = _scalar_wire_type(scalar)
@@ -648,6 +663,9 @@ class DescExtension:
         proto: The compiler-generated descriptor.
     """
 
+    # Required so that only the runtime constructs descriptors.
+    _internal_use_only: InitVar[Literal[True]]
+
     name: str
     value: (
         DescFieldValueScalar
@@ -696,6 +714,9 @@ class DescOneof:
         proto: The compiler-generated descriptor.
     """
 
+    # Required so that only the runtime constructs descriptors.
+    _internal_use_only: InitVar[Literal[True]]
+
     name: str
     local_name: str
     parent: DescMessage
@@ -725,6 +746,9 @@ class DescService:
         proto: The compiler-generated descriptor.
     """
 
+    # Required so that only the runtime constructs descriptors.
+    _internal_use_only: InitVar[Literal[True]]
+
     type_name: str
     name: str
     file: DescFile
@@ -753,6 +777,9 @@ class DescMethod:
         proto: The compiler-generated descriptor.
     """
 
+    # Required so that only the runtime constructs descriptors.
+    _internal_use_only: InitVar[Literal[True]]
+
     name: str
     parent: DescService
     method_kind: Literal[
@@ -780,6 +807,9 @@ class DescComments:
         trailing: Comment appearing after the element, if any.
         source_path: The source code info path identifying the element.
     """
+
+    # Required so that only the runtime constructs descriptors.
+    _internal_use_only: InitVar[Literal[True]]
 
     leading_detached: Sequence[str]
     leading: str | None
