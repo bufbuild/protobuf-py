@@ -23,15 +23,46 @@ jobs:
     strategy:
       matrix:
         platform:
-          - runner: ubuntu-24.04
-          - runner: ubuntu-24.04-arm
+          - runner: ubuntu-26.04
+          - runner: ubuntu-26.04-arm
           - runner: macos-26
           - runner: macos-26-intel
           - runner: windows-2025-vs2026
+          - runner: windows-11-vs2026-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-version: 1.x
+          module-root: packages/protoc-runner/bazel
+
+      - name: Resolve LLVM
+        # macOS uses Apple clang so doesn't need to be resolved.
+        if: runner.os != 'macOS'
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            # The standalone LLVM on PATH can be older than the MSVC STL accepts,
+            # so use the clang bundled with Visual Studio, which matches it.
+            vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+            vs_dir=$("$vswhere" -latest -requires Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath | tr -d '\r')
+            if [[ "$RUNNER_ARCH" == "ARM64" ]]; then
+              llvm_arch=ARM64
+            else
+              llvm_arch=x64
+            fi
+            llvm_dir="$vs_dir\\VC\\Tools\\Llvm\\$llvm_arch"
+            if [[ ! -f "$(cygpath -u "$llvm_dir")/bin/clang-cl.exe" ]]; then
+              echo "::error::clang-cl.exe not found in $llvm_dir"
+              exit 1
+            fi
+          else
+            llvm_dir=$(dirname "$(dirname "$(readlink -f "$(command -v clang)")")")
+          fi
+          printf 'BAZEL_LLVM=%s\n' "$llvm_dir" >> "$GITHUB_ENV"
 
       - run: uv sync --frozen
         working-directory: packages/protoc-runner

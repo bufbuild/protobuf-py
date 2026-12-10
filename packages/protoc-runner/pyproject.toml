@@ -1,6 +1,6 @@
 [project]
 name = "protoc-runner"
-version = "36.2"
+version = "37.0"
 description = "Packaged protoc and conformance_test_runner for internal testing."
 readme = "README.md"
 requires-python = ">=3.11"

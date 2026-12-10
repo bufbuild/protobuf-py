@@ -11,7 +11,8 @@ This is not a subset — the goal is a complete implementation that can replace 
 The runtime passes the protobuf conformance test suite for both binary and JSON encodings.
 
 **Pure Python core, zero third-party dependencies.**
-There are no required C extensions and no third-party runtime dependencies — install it and use it. A native extension
+There are no required C extensions and no third-party runtime dependencies — install it and use it. The one runtime
+dependency, `typing_extensions`, is a backport of CPython's `typing` module and isn't counted as third-party. A native extension
 is published for major platforms and used transparently, no Rust compiler needed. The native extension only accelerates
 functions, it does not replace the data model, which uses standard Python classes / attributes.
 

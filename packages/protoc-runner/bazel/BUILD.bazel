@@ -1,0 +1,6 @@
+# Host platform that selects the clang-cl toolchain on Windows.
+platform(
+    name = "windows_clang_cl",
+    constraint_values = ["@rules_cc//cc/private/toolchain:clang-cl"],
+    parents = ["@platforms//host"],
+)

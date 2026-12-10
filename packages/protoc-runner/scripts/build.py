@@ -22,6 +22,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tarfile
 from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -36,6 +37,7 @@ package_root = Path(__file__).parent.parent
 package_dir = package_root / "src" / "protoc"
 bin_dir = package_dir / "_bin"
 protos_dir = package_dir / "include"
+bazel_dir = package_root / "bazel"
 
 ver = importlib.metadata.version("protoc-runner")
 
@@ -43,18 +45,22 @@ ver = importlib.metadata.version("protoc-runner")
 def _fetch_repo(org: str, repo: str, ver: str) -> Path:
     temp_dir = package_root.parent.parent / ".tmp"
     temp_dir.mkdir(exist_ok=True)
-    # GitHub archives always strip `v` from the subfolder.
     dest_dir = temp_dir / f"{repo}-{ver}"
     if dest_dir.exists():
         return dest_dir
+    # The release's Bazel archive, unlike the tag's source archive, includes the
+    # generated files the Bazel module needs, such as protoc integrity hashes.
     with contextlib.closing(
-        urlopen(f"https://github.com/{org}/{repo}/archive/refs/tags/v{ver}.zip")
+        urlopen(
+            f"https://github.com/{org}/{repo}/releases/download/v{ver}/{repo}-{ver}.bazel.tar.gz"
+        )
     ) as resp:
         resp: HTTPResponse
         if resp.status != 200:
             msg = f"bad HTTP response status {resp.status} for {org}/{repo}:{ver}"
             raise RuntimeError(msg)
-        ZipFile(BytesIO(resp.read())).extractall(temp_dir)
+        with tarfile.open(fileobj=BytesIO(resp.read()), mode="r:gz") as archive:
+            archive.extractall(temp_dir, filter="data")
     return dest_dir
 
 
@@ -63,32 +69,50 @@ def build_conformance_runner() -> Path:
     print(f"Fetching protobuf version {ver}", file=sys.stderr)  # noqa: T201
     repo_dir = _fetch_repo("protocolbuffers", "protobuf", ver)
 
-    if sys.platform == "win32":
-        print(  # noqa: T201
-            "Conformance runner is not supported on Windows, skipping build.",
-            file=sys.stderr,
-        )
-        return repo_dir
-
-    bazel_cmd = ["bazel", "build", "//conformance:conformance_test_runner"]
-    if sys.platform == "darwin":
-        # Avoid Xcode requirement
-        bazel_cmd.append("--repo_env=BAZEL_NO_APPLE_CPP_TOOLCHAIN=1")
-        bazel_cmd.append("--macos_minimum_os=12.0")
-    elif sys.platform == "linux":
-        bazel_cmd.append("--features=fully_static_link")
-    subprocess.run(bazel_cmd, cwd=repo_dir, check=True)  # noqa: S603
-
-    shutil.copy2(
-        repo_dir / "bazel-bin" / "conformance" / "conformance_test_runner",
-        bin_dir / "conformance_test_runner",
+    # Toolchain and platform flags are in bazel/.bazelrc.
+    runner_target = "@protobuf//conformance:conformance_test_runner"
+    # protoc is not released for Windows ARM, so build it the same way as the
+    # official release binaries.
+    protoc_target = "@protobuf//:protoc_static"
+    targets = [runner_target]
+    if _is_windows_arm():
+        targets.append(protoc_target)
+    bazel_flags = [f"--override_module=protobuf={repo_dir}"]
+    subprocess.run(  # noqa: S603
+        ["bazel", "build", *bazel_flags, *targets],  # noqa: S607
+        cwd=bazel_dir,
+        check=True,
     )
+
+    runner_path = _bazel_output(bazel_flags, runner_target)
+    shutil.copy2(runner_path, bin_dir / runner_path.name)
+    if _is_windows_arm():
+        shutil.copy2(_bazel_output(bazel_flags, protoc_target), bin_dir / "protoc.exe")
     return repo_dir
+
+
+def _bazel_output(bazel_flags: list[str], target: str) -> Path:
+    output = subprocess.run(  # noqa: S603
+        ["bazel", "cquery", *bazel_flags, "--output=files", target],  # noqa: S607
+        cwd=bazel_dir,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    return bazel_dir / output
+
+
+def _is_windows_arm() -> bool:
+    return sys.platform == "win32" and platform.machine().lower() in {
+        "aarch64",
+        "arm64",
+    }
 
 
 def _protoc_release_suffix() -> str:
     match sys.platform:
         case "win32":
+            # Also used for Windows ARM, which only takes the include protos.
             return "win64"
         case "darwin":
             suffix = "osx-"
@@ -124,12 +148,14 @@ def download_protoc() -> Path:
         if resp.status != 200:
             msg = f"bad HTTP response status {resp.status}"
             raise RuntimeError(msg)
-        ZipFile(BytesIO(resp.read())).extractall(temp_dir)
+        ZipFile(BytesIO(resp.read())).extractall(temp_dir)  # noqa: S202
 
-    protoc_filename = "protoc.exe" if sys.platform == "win32" else "protoc"
-    protoc_path = bin_dir / protoc_filename
-    shutil.copy2(temp_dir / "bin" / protoc_filename, protoc_path)
-    protoc_path.chmod(0o755)
+    # On Windows ARM, protoc is built by build_conformance_runner.
+    if not _is_windows_arm():
+        protoc_filename = "protoc.exe" if sys.platform == "win32" else "protoc"
+        protoc_path = bin_dir / protoc_filename
+        shutil.copy2(temp_dir / "bin" / protoc_filename, protoc_path)
+        protoc_path.chmod(0o755)
     return temp_dir
 
 
@@ -161,7 +187,7 @@ def extract_protos(conformance_runner_dir: Path | None, protoc_dir: Path) -> Non
 def _platform_tag() -> str:
     match sys.platform:
         case "win32":
-            return "win_amd64"
+            return "win_arm64" if _is_windows_arm() else "win_amd64"
         case "darwin":
             match platform.machine().lower():
                 case "amd64" | "x86_64":
