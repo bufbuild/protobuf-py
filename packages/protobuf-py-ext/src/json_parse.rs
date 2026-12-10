@@ -596,7 +596,6 @@ fn parse_int_string<'py>(
     text: &str,
     _int_type: ScalarType,
 ) -> PyResult<Bound<'py, PyAny>> {
-    // Python's int() also accepts non-ASCII Unicode digits.
     if text.is_empty() || !text.is_ascii() || text.trim() != text {
         return Err(ctx.error(&format!("invalid integer value: {text}")));
     }
