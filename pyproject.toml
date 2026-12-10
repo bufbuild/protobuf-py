@@ -531,6 +531,8 @@ exclude = [
   "packages/license-header",
   "packages/protoc-gen-py",
   "packages/upstream-protobuf",
+  # Needs the docs dependency group, which isn't installed by default.
+  "scripts/griffe_extensions.py",
 ]
 
 [[tool.uv.index]]
