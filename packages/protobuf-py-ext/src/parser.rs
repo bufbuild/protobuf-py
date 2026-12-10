@@ -583,21 +583,30 @@ impl FieldParser {
                     let field_len = checkpoint.len() - buffer.len() - varint_len(end_tag as u64);
                     checkpoint.split_to(field_len)
                 };
-                let marshaler = message_desc.get_marshaler(py)?;
-                let parser = &marshaler.parser;
+                let mut marshaler = message_desc.get_marshaler(py)?;
                 let existing = match existing {
                     ExistingValue::None => None,
                     ExistingValue::Parent(message) => self.get_field_value(py, message)?,
                     ExistingValue::Value(value) => Some(value),
                 };
+                let own_marshaler;
                 let message_instance = if let Some(existing) = existing
                     && !existing.is_none()
                 {
-                    existing.cast_into::<NativeMessage>()?
+                    let existing = existing.cast_into::<NativeMessage>()?;
+                    // Assignment does not check message types, so the field
+                    // may hold a message of another type. Merge with that
+                    // message's own marshaler, instead of reading its slots with the
+                    // field type's layout.
+                    if !existing.is_instance(marshaler.python_type.bind(py))? {
+                        own_marshaler = NativeMessage::get_marshaler(&existing)?;
+                        marshaler = &own_marshaler;
+                    }
+                    existing
                 } else {
-                    marshaler.new_empty_message(py, parser.inner.python_type.bind(py))?
+                    marshaler.new_empty_message(py, marshaler.python_type.bind(py))?
                 };
-                parser.merge_from_binary(
+                marshaler.parser.merge_from_binary(
                     py,
                     &message_instance,
                     &mut message_buffer,

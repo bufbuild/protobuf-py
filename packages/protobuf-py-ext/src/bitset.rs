@@ -87,7 +87,25 @@ impl BitSet {
             (BitSetInner::Set(set), BitSetInner::Set(other_set)) => {
                 set.extend(other_set);
             }
-            _ => unreachable!("incompatible bitset types when copying. This is a bug in protobuf"),
+            // Bootstrap messages are created before their marshaler is known
+            // and always use a set, while later instances of the same type
+            // may be inline.
+            #[allow(clippy::cast_possible_truncation, reason = "inline bits fit u32")]
+            (BitSetInner::Set(set), BitSetInner::Inline(other_bits)) => {
+                set.extend(other_bits.iter_ones().map(|i| i as u32));
+            }
+            (BitSetInner::Inline(bits), BitSetInner::Set(other_set)) => {
+                if other_set.iter().all(|&i| i < INLINE_BITS) {
+                    for &i in other_set {
+                        bits.set(i as usize, true);
+                    }
+                } else {
+                    #[allow(clippy::cast_possible_truncation, reason = "inline bits fit u32")]
+                    let mut set: HashSet<u32> = bits.iter_ones().map(|i| i as u32).collect();
+                    set.extend(other_set);
+                    *inner = BitSetInner::Set(set);
+                }
+            }
         }
     }
 }

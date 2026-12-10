@@ -17,6 +17,8 @@ from __future__ import annotations
 import pytest
 
 from protobuf import merge_from_json
+from protobuf.wkt import Empty
+from protobuf.wkt.google.protobuf.type_pb import Type
 from tests.gen.lists_pb import Lists
 from tests.gen.maps_pb import Maps
 from tests.gen.messages_pb import ExplicitFields
@@ -70,3 +72,10 @@ def test_unknown_fields_ignored() -> None:
 
     merge_from_json(msg, '{"noSuchField": 1}', ignore_unknown_fields=True)
     assert msg.int32_field == 42
+
+
+def test_merge_into_message_field_holding_other_type() -> None:
+    msg = Type(source_context=Empty())  # pyright: ignore[reportArgumentType]  # ty: ignore[invalid-argument-type]
+    with pytest.raises(ValueError, match="fileName"):
+        merge_from_json(msg, '{"sourceContext": {"fileName": "hello world"}}')
+    assert type(msg.source_context) is Empty

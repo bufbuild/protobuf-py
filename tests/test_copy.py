@@ -20,7 +20,8 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from protobuf import Oneof
+from protobuf import Oneof, merge_from
+from protobuf.wkt import FileDescriptorProto
 from tests.gen.messages_pb import MixedFieldsWithRequired
 
 if TYPE_CHECKING:
@@ -517,3 +518,22 @@ def test_copy_with_unknown_fields(copy_func: Callable[[Any], Any]) -> None:
     copied._get_or_init_unknown_fields()[999].append(b"cat")
     # Original should not be affected
     assert msg._get_or_init_unknown_fields() == {999: [b"bear"]}
+
+
+@pytest.mark.parametrize("copy_func", [copy.copy, copy.deepcopy])
+def test_copy_bootstrap_message(copy_func: Callable[[Any], Any]) -> None:
+    """Bootstrap descriptor protos track presence differently from later instances."""
+    proto = FileDescriptorProto.desc().file.proto
+    assert proto is not None
+    copied = copy_func(proto)
+    assert copied == proto
+    assert copied.has_field("name")
+    assert copied.to_binary() == proto.to_binary()
+
+
+def test_merge_into_bootstrap_message() -> None:
+    proto = FileDescriptorProto.desc().file.proto
+    assert proto is not None
+    before = proto.to_binary()
+    merge_from(proto, FileDescriptorProto())
+    assert proto.to_binary() == before
