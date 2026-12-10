@@ -63,13 +63,6 @@ def build_conformance_runner() -> Path:
     print(f"Fetching protobuf version {ver}", file=sys.stderr)  # noqa: T201
     repo_dir = _fetch_repo("protocolbuffers", "protobuf", ver)
 
-    if sys.platform == "win32":
-        print(  # noqa: T201
-            "Conformance runner is not supported on Windows, skipping build.",
-            file=sys.stderr,
-        )
-        return repo_dir
-
     bazel_cmd = ["bazel", "build", "//conformance:conformance_test_runner"]
     if sys.platform == "darwin":
         # Avoid Xcode requirement
