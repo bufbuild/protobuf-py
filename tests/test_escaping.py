@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import ast
 import keyword
+import platform
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -28,6 +29,15 @@ from protobuf.plugin._ident import Module
 if TYPE_CHECKING:
     from tests._protoc import Protoc
 
+# protoc-runner uses upstream's protoc release binary on Windows x64, which is
+# built with MinGW and receives argv in the ANSI code page. On Windows ARM64,
+# protoc-runner builds protoc with clang-cl, where protoc converts the wide
+# command line to UTF-8.
+_UPSTREAM_WINDOWS_PROTOC = sys.platform == "win32" and platform.machine() != "ARM64"
+_NON_ASCII_ARGV_REASON = (
+    "upstream's MinGW-built protoc gets non-ASCII argv in the ANSI code page"
+)
+
 
 @pytest.mark.parametrize(
     "proto_file_path",
@@ -36,8 +46,7 @@ if TYPE_CHECKING:
         pytest.param(
             "bär.proto",
             marks=pytest.mark.xfail(
-                sys.platform == "win32",
-                reason="protoc cannot handle non-ASCII filenames on Windows",
+                _UPSTREAM_WINDOWS_PROTOC, reason=_NON_ASCII_ARGV_REASON
             ),
         ),
         "foo.proto",
@@ -57,8 +66,7 @@ if TYPE_CHECKING:
         pytest.param(
             "café☕.proto",
             marks=pytest.mark.xfail(
-                sys.platform == "win32",
-                reason="protoc cannot handle non-ASCII filenames on Windows",
+                _UPSTREAM_WINDOWS_PROTOC, reason=_NON_ASCII_ARGV_REASON
             ),
         ),
         pytest.param(
@@ -140,8 +148,7 @@ def test_module_name_collision(
         pytest.param(
             "café☕.proto",
             marks=pytest.mark.xfail(
-                sys.platform == "win32",
-                reason="protoc cannot handle non-ASCII filenames on Windows",
+                _UPSTREAM_WINDOWS_PROTOC, reason=_NON_ASCII_ARGV_REASON
             ),
         ),
     ],
