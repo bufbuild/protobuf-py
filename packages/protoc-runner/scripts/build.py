@@ -64,13 +64,9 @@ def build_conformance_runner() -> Path:
     print(f"Fetching protobuf version {ver}", file=sys.stderr)  # noqa: T201
     repo_dir = _fetch_repo("protocolbuffers", "protobuf", ver)
 
+    # Toolchain and platform flags are in bazel/.bazelrc.
     target = "@protobuf//conformance:conformance_test_runner"
-    bazel_flags = [
-        f"--override_module=protobuf={repo_dir}",
-        f"--platforms={_bazel_platform()}",
-    ]
-    if sys.platform == "darwin":
-        bazel_flags.append("--macos_minimum_os=12.0")
+    bazel_flags = [f"--override_module=protobuf={repo_dir}"]
     subprocess.run(  # noqa: S603
         ["bazel", "build", *bazel_flags, target],  # noqa: S607
         cwd=bazel_dir,
@@ -86,29 +82,6 @@ def build_conformance_runner() -> Path:
     runner_path = bazel_dir / output
     shutil.copy2(runner_path, bin_dir / runner_path.name)
     return repo_dir
-
-
-def _bazel_platform() -> str:
-    match platform.machine().lower():
-        case "amd64" | "x86_64":
-            arch = "x86_64"
-        case "aarch64" | "arm64":
-            arch = "aarch64"
-        case _:
-            msg = f"unsupported architecture {platform.machine()}"
-            raise RuntimeError(msg)
-    match sys.platform:
-        case "linux":
-            # musl links fully statically, so the same binary works on glibc and
-            # musl distributions.
-            return f"@llvm//platforms:linux_{arch}_musl"
-        case "darwin":
-            return f"@llvm//platforms:macos_{arch}"
-        case "win32":
-            return f"@llvm//platforms:windows_{arch}"
-        case _:
-            msg = f"unsupported platform {sys.platform}"
-            raise RuntimeError(msg)
 
 
 def _protoc_release_suffix() -> str:

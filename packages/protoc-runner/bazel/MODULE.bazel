@@ -1,10 +1,28 @@
-# Builds protobuf's conformance_test_runner with a hermetic LLVM toolchain so
-# the result does not depend on the compiler and linker installed on the host.
-# scripts/build.py points the protobuf module at the downloaded source matching
-# the protoc-runner version with --override_module.
+# Builds protobuf's conformance_test_runner with the LLVM toolchain installed on
+# the GitHub runners. scripts/build.py points the protobuf module at the
+# downloaded source matching the protoc-runner version with --override_module.
 module(name = "protoc_runner")
 
+bazel_dep(name = "platforms", version = "1.0.0")
 bazel_dep(name = "protobuf")
-bazel_dep(name = "llvm", version = "0.8.27")
+bazel_dep(name = "rules_cc", version = "0.2.18")
+bazel_dep(name = "toolchains_llvm", version = "1.14.0")
 
-register_toolchains("@llvm//toolchain:all")
+# Loaded by the toolchain repository llvm.bzl generates, which only sees this
+# module's dependencies.
+bazel_dep(name = "bazel_features", version = "1.38.0")
+bazel_dep(name = "bazel_skylib", version = "1.8.2")
+bazel_dep(name = "mboworks_bzl", version = "0.8.0")
+
+# Linux: Bazel's auto-configured toolchain only uses gcc, so register the
+# LLVM installation from BAZEL_LLVM.
+host_llvm = use_extension("//:llvm.bzl", "host_llvm")
+use_repo(host_llvm, "llvm_toolchain")
+
+register_toolchains("@llvm_toolchain//:all")
+
+# Windows: the auto-configured toolchain includes clang-cl, selected in .bazelrc,
+# which finds LLVM from BAZEL_LLVM.
+# macOS: the auto-configured toolchain uses Apple clang.
+cc_configure = use_extension("@rules_cc//cc:extensions.bzl", "cc_configure_extension")
+use_repo(cc_configure, "local_config_cc")

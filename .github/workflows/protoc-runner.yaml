@@ -33,6 +33,22 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
+      - name: Resolve LLVM
+        # macOS uses Apple clang so doesn't need to be resolved.
+        if: runner.os != 'macOS'
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            # The standalone LLVM on PATH can be older than the MSVC STL accepts,
+            # so use the clang bundled with Visual Studio, which matches it.
+            vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+            vs_dir=$("$vswhere" -latest -requires Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath | tr -d '\r')
+            llvm_dir="$vs_dir\\VC\\Tools\\Llvm\\x64"
+          else
+            llvm_dir=$(dirname "$(dirname "$(readlink -f "$(command -v clang)")")")
+          fi
+          printf 'BAZEL_LLVM=%s\n' "$llvm_dir" >> "$GITHUB_ENV"
+
       - run: uv sync --frozen
         working-directory: packages/protoc-runner
 
