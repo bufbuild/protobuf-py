@@ -22,6 +22,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tarfile
 from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -44,18 +45,22 @@ ver = importlib.metadata.version("protoc-runner")
 def _fetch_repo(org: str, repo: str, ver: str) -> Path:
     temp_dir = package_root.parent.parent / ".tmp"
     temp_dir.mkdir(exist_ok=True)
-    # GitHub archives always strip `v` from the subfolder.
     dest_dir = temp_dir / f"{repo}-{ver}"
     if dest_dir.exists():
         return dest_dir
+    # The release's Bazel archive, unlike the tag's source archive, includes the
+    # generated files the Bazel module needs, such as protoc integrity hashes.
     with contextlib.closing(
-        urlopen(f"https://github.com/{org}/{repo}/archive/refs/tags/v{ver}.zip")
+        urlopen(
+            f"https://github.com/{org}/{repo}/releases/download/v{ver}/{repo}-{ver}.bazel.tar.gz"
+        )
     ) as resp:
         resp: HTTPResponse
         if resp.status != 200:
             msg = f"bad HTTP response status {resp.status} for {org}/{repo}:{ver}"
             raise RuntimeError(msg)
-        ZipFile(BytesIO(resp.read())).extractall(temp_dir)
+        with tarfile.open(fileobj=BytesIO(resp.read()), mode="r:gz") as archive:
+            archive.extractall(temp_dir, filter="data")
     return dest_dir
 
 
@@ -122,7 +127,7 @@ def download_protoc() -> Path:
         if resp.status != 200:
             msg = f"bad HTTP response status {resp.status}"
             raise RuntimeError(msg)
-        ZipFile(BytesIO(resp.read())).extractall(temp_dir)
+        ZipFile(BytesIO(resp.read())).extractall(temp_dir)  # noqa: S202
 
     protoc_filename = "protoc.exe" if sys.platform == "win32" else "protoc"
     protoc_path = bin_dir / protoc_filename
