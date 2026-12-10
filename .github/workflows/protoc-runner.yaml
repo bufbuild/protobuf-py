@@ -34,6 +34,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          module-root: packages/protoc-runner/bazel
 
       - name: Resolve LLVM
         # macOS uses Apple clang so doesn't need to be resolved.
