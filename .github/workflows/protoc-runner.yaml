@@ -28,6 +28,7 @@ jobs:
           - runner: macos-26
           - runner: macos-26-intel
           - runner: windows-2025-vs2026
+          - runner: windows-11-vs2026-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -47,7 +48,16 @@ jobs:
             # so use the clang bundled with Visual Studio, which matches it.
             vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
             vs_dir=$("$vswhere" -latest -requires Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath | tr -d '\r')
-            llvm_dir="$vs_dir\\VC\\Tools\\Llvm\\x64"
+            if [[ "$RUNNER_ARCH" == "ARM64" ]]; then
+              llvm_arch=ARM64
+            else
+              llvm_arch=x64
+            fi
+            llvm_dir="$vs_dir\\VC\\Tools\\Llvm\\$llvm_arch"
+            if [[ ! -f "$(cygpath -u "$llvm_dir")/bin/clang-cl.exe" ]]; then
+              echo "::error::clang-cl.exe not found in $llvm_dir"
+              exit 1
+            fi
           else
             llvm_dir=$(dirname "$(dirname "$(readlink -f "$(command -v clang)")")")
           fi

@@ -15,4 +15,8 @@ build:macos --macos_minimum_os=12.0
 # Matches protobuf's own .bazelrc, which only applies when it is the root module.
 build:windows --cxxopt=/std:c++17 --host_cxxopt=/std:c++17
 build:windows --extra_toolchains=@local_config_cc//:cc-toolchain-x64_windows-clang-cl
+build:windows --extra_toolchains=@local_config_cc//:cc-toolchain-arm64_windows-clang-cl
 build:windows --extra_execution_platforms=//:windows_clang_cl --host_platform=//:windows_clang_cl
+# fully_static_link has no effect with clang-cl, so statically link the MSVC
+# runtime to not require the Visual C++ Redistributable.
+build:windows --features=static_link_msvcrt
