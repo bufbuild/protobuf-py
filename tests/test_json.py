@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
@@ -26,6 +27,7 @@ from protobuf import (
     message_from_json_value,
     message_to_json_value,
 )
+from protobuf.wkt import Any as AnyMsg, Duration, ListValue, Struct, Timestamp
 
 from .gen.enums_pb import ClosedColor, Color, EnumMessage
 from .gen.json_enum_names_pb import JsonEnumNames, Season
@@ -664,6 +666,47 @@ def test_from_json_repeated_enum_error(
 ) -> None:
     with pytest.raises(exc_type, match=match):
         EnumMessage.from_json(json.dumps(json_obj))
+
+
+_LONG = "s" * 31
+
+
+@pytest.mark.parametrize(
+    ("message_type", "json_str", "expected"),
+    [
+        (ExplicitFields, '{"messageField": [1, {"a": 2}]}', "from JSON: Array(2)"),
+        (ExplicitFields, f'{{"messageField": "{_LONG}"}}', "from JSON: string"),
+        (ExplicitFields, '{"messageField": null, "a": 1}', "key: 'a' is unknown"),
+        (EnumMessage, '{"colorList": ["NONEXISTENT"]}', 'from JSON: "NONEXISTENT"'),
+        (EnumMessage, '{"colorList": [{"a": 1}]}', "from JSON: object"),
+        (EnumMessage, '{"colorList": [true]}', "from JSON: true"),
+        (Scalars, '{"int32Field": "abc"}', 'invalid integer value: "abc"'),
+        (Scalars, '{"int32Field": " 1"}', 'invalid integer value: " 1"'),
+        (Scalars, '{"int32Field": 1.5}', "non-integer float: 1.5"),
+        (Scalars, '{"doubleField": "a\\"b"}', 'invalid float/double value: "a\\"b"'),
+        (
+            Scalars,
+            f'{{"doubleField": "{_LONG}"}}',
+            "invalid float/double value: string",
+        ),
+        (Scalars, '{"floatField": 1e300}', "float value out of range: 1e+300"),
+        (Maps, '{"boolToBool": {"maybe": true}}', 'bool map key value "maybe"'),
+        (Struct, "[1]", "from JSON: Array(1)"),
+        (ListValue, '{"a": 1}', "from JSON: object"),
+        (Timestamp, '{"a": 1}', "from JSON: object"),
+        (Duration, '"1x"', 'from JSON: "1x"'),
+        (Duration, f'"{_LONG}"', "from JSON: string"),
+        (AnyMsg, '{"@type": 1}', "@type is invalid: 1"),
+        (AnyMsg, '{"value": 1}', "@type is invalid: null"),
+    ],
+)
+def test_from_json_error_formats_value(
+    message_type: type[Message], json_str: str, expected: str
+) -> None:
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        message_type.from_json(json_str)
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        message_from_json_value(message_type, json.loads(json_str))
 
 
 @pytest.mark.parametrize("value", ["abc", [], True, 123])

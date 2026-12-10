@@ -11,8 +11,9 @@ use pyo3::{
     Bound, Py, PyAny, PyErr, PyResult, Python,
     exceptions::PyValueError,
     types::{
-        PyAnyMethods as _, PyBool, PyBytes, PyDict, PyDictMethods as _, PyFloat, PyInt, PyList,
-        PyListMethods as _, PyString, PyStringMethods as _, PyTypeMethods as _,
+        PyAnyMethods as _, PyBool, PyBoolMethods as _, PyBytes, PyDict, PyDictMethods as _,
+        PyFloat, PyInt, PyList, PyListMethods as _, PyString, PyStringMethods as _,
+        PyTypeMethods as _,
     },
 };
 
@@ -27,6 +28,7 @@ use crate::{
 };
 
 const DEPTH_LIMIT: usize = 100;
+const JSON_VALUE_DEPTH_LIMIT: usize = 200;
 const INT32_MIN: i64 = -(1 << 31);
 const INT32_MAX: i64 = 1 << 31;
 const UINT32_MAX: i64 = 1 << 32;
@@ -98,7 +100,7 @@ fn read_generic_object<'py, R: JsonSource<'py>>(
         let qualname = marshaler.python_type.bind(py).qualname()?;
         return Err(PyValueError::new_err(format!(
             "cannot decode {qualname} from JSON: {}",
-            value.str()?
+            format_json_value(&value)?
         )));
     }
 
@@ -424,7 +426,10 @@ fn read_map_key<'py>(
         ScalarType::Bool => match raw_key {
             "true" => Ok(PyBool::new(py, true).to_owned().into_any()),
             "false" => Ok(PyBool::new(py, false).to_owned().into_any()),
-            other => Err(ctx.error(&format!("unexpected bool map key value {other}"))),
+            other => Err(ctx.error(&format!(
+                "unexpected bool map key value {}",
+                format_json_str(other)
+            ))),
         },
         ScalarType::String => Ok(PyString::new(py, raw_key).into_any()),
         _ => parse_int_string(py, ctx, raw_key, key_type)
@@ -450,7 +455,10 @@ pub(crate) fn read_scalar<'py, R: JsonSource<'py>>(
         ScalarType::Float => {
             let value = parse_float(ctx, src)?;
             if value.is_finite() && !(FLOAT32_MIN..=FLOAT32_MAX).contains(&value) {
-                return Err(ctx.error(&format!("float value out of range: {value}")));
+                return Err(ctx.error(&format!(
+                    "float value out of range: {}",
+                    PyFloat::new(py, value).str()?
+                )));
             }
             Ok(PyFloat::new(py, value).into_any())
         }
@@ -536,12 +544,18 @@ fn parse_float<'py, R: JsonSource<'py>>(ctx: &FieldContext<'_, 'py>, src: &mut R
             "NaN" => Ok(f64::NAN),
             _ => {
                 if text.is_empty() || text.trim() != text {
-                    return Err(ctx.error(&format!("invalid float/double value: {text}")));
+                    return Err(ctx.error(&format!(
+                        "invalid float/double value: {}",
+                        format_json_str(text)
+                    )));
                 }
                 match text.parse::<f64>() {
                     Ok(value) if value.is_finite() => Ok(value),
                     Ok(_) => Err(ctx.error("unexpected infinite/NaN number")),
-                    Err(_) => Err(ctx.error(&format!("invalid float/double value: {text}"))),
+                    Err(_) => Err(ctx.error(&format!(
+                        "invalid float/double value: {}",
+                        format_json_str(text)
+                    ))),
                 }
             }
         }),
@@ -569,7 +583,7 @@ fn read_int<'py, R: JsonSource<'py>>(
                 if float_value.fract() != 0.0 {
                     return Err(ctx.error(&format!(
                         "expected integer, got non-integer float: {}",
-                        number.str()?
+                        format_json_value(&number)?
                     )));
                 }
                 py_int_from_float(py, &number)?
@@ -597,7 +611,7 @@ fn parse_int_string<'py>(
     _int_type: ScalarType,
 ) -> PyResult<Bound<'py, PyAny>> {
     if text.is_empty() || text.trim() != text {
-        return Err(ctx.error(&format!("invalid integer value: {text}")));
+        return Err(ctx.error(&format!("invalid integer value: {}", format_json_str(text))));
     }
     let int_type = py.get_type::<PyInt>();
     if let Ok(value) = int_type.call1((text, 10)) {
@@ -609,7 +623,7 @@ fn parse_int_string<'py>(
             let float_obj = PyFloat::new(py, float_value);
             py_int_from_float(py, &float_obj)
         }
-        _ => Err(ctx.error(&format!("invalid integer value: '{text}'"))),
+        _ => Err(ctx.error(&format!("invalid integer value: {}", format_json_str(text)))),
     }
 }
 
@@ -701,7 +715,7 @@ fn read_enum<'py, R: JsonSource<'py>>(
 
 fn decode_enum_error(py: Python<'_>, enum_desc: &DescEnum, value: &Bound<'_, PyAny>) -> PyErr {
     let type_name = enum_desc.type_name.bind(py).to_str().unwrap_or_default();
-    match value.str() {
+    match format_json_value(value) {
         Ok(text) => PyValueError::new_err(format!("cannot decode {type_name} from JSON: {text}")),
         Err(err) => err,
     }
@@ -834,8 +848,49 @@ fn read_extension<'py, R: JsonSource<'py>>(
     Ok(())
 }
 
+/// Describes a JSON value for an error message without its contents.
+pub(crate) fn format_json_value(value: &Bound<'_, PyAny>) -> PyResult<String> {
+    if value.is_none() {
+        return Ok("null".to_owned());
+    }
+    if let Ok(flag) = value.cast::<PyBool>() {
+        return Ok(if flag.is_true() { "true" } else { "false" }.to_owned());
+    }
+    if value.is_instance_of::<PyInt>() || value.is_instance_of::<PyFloat>() {
+        return Ok(value.str()?.to_string());
+    }
+    if let Ok(text) = value.cast::<PyString>() {
+        return Ok(format_json_str(text.to_str()?));
+    }
+    if let Ok(list) = value.cast::<PyList>() {
+        return Ok(format!("Array({})", list.len()));
+    }
+    Ok("object".to_owned())
+}
+
+/// Describes a JSON string for an error message, omitting long strings.
+pub(crate) fn format_json_str(text: &str) -> String {
+    if text.chars().count() > 30 {
+        "string".to_owned()
+    } else {
+        format!("\"{}\"", text.replace('"', "\\\""))
+    }
+}
+
 /// Materializes the next JSON value as a Python object.
 pub(crate) fn read_json_value<'py, R: JsonSource<'py>>(src: &mut R) -> PyResult<Bound<'py, PyAny>> {
+    read_nested_json_value(src, 0)
+}
+
+fn read_nested_json_value<'py, R: JsonSource<'py>>(
+    src: &mut R,
+    depth: usize,
+) -> PyResult<Bound<'py, PyAny>> {
+    if depth > JSON_VALUE_DEPTH_LIMIT {
+        return Err(PyValueError::new_err(format!(
+            "exceeded maximum nesting depth {JSON_VALUE_DEPTH_LIMIT} while parsing JSON value"
+        )));
+    }
     let py = src.py();
     match src.peek()? {
         JsonKind::Null => {
@@ -848,7 +903,7 @@ pub(crate) fn read_json_value<'py, R: JsonSource<'py>>(src: &mut R) -> PyResult<
         JsonKind::Array => {
             let list = PyList::empty(py);
             src.for_each_array_item(|src| {
-                list.append(read_json_value(src)?)?;
+                list.append(read_nested_json_value(src, depth + 1)?)?;
                 Ok(())
             })?;
             Ok(list.into_any())
@@ -856,7 +911,7 @@ pub(crate) fn read_json_value<'py, R: JsonSource<'py>>(src: &mut R) -> PyResult<
         JsonKind::Object => {
             let dict = PyDict::new(py);
             src.for_each_object_key(|key, src| {
-                let value = read_json_value(src)?;
+                let value = read_nested_json_value(src, depth + 1)?;
                 dict.set_item(PyString::new(py, key), value)?;
                 Ok(())
             })?;
