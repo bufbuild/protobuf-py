@@ -53,9 +53,9 @@ _TS_MAX = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
 
 # Strict RFC 3339 validation — datetime.fromisoformat is too permissive
 # (accepts lowercase 't', space separator, offsets without colons, offset
-# minutes over 59).
+# minutes over 59, hour 24 as the next day's midnight).
 _TIMESTAMP_RE = re.compile(
-    r"^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})"
+    r"^([0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-9]{2}:[0-9]{2})"
     r"(?:\.([0-9]{1,9}))?"
     r"(Z|(?:[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))$"
 )
