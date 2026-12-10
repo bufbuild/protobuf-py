@@ -880,7 +880,7 @@ def _create_extension(desc: DescExtension) -> Extension[Message, object]:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True)
 class DescUnknownField:
     """Description of an unknown field in a protobuf message.
 

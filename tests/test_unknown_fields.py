@@ -28,27 +28,24 @@ from tests.gen.enums_pb import Color
 from tests.gen.messages_pb import ExplicitFields, ExplicitFieldsWithUnknowns, Recursive
 
 desc_unknown_double_field = DescUnknownField(
-    number=9990,
-    value=DescFieldValueScalar(scalar=ScalarType.DOUBLE, default_value=0.0, oneof=None),
+    9990, DescFieldValueScalar(scalar=ScalarType.DOUBLE, default_value=0.0, oneof=None)
 )
 desc_unknown_enum_field = DescUnknownField(
-    number=9991,
-    value=DescFieldValueEnum(
-        enum=Color.desc(), default_value=Color.UNSPECIFIED, oneof=None
-    ),
+    9991,
+    DescFieldValueEnum(enum=Color.desc(), default_value=Color.UNSPECIFIED, oneof=None),
 )
 desc_unknown_repeated_field = DescUnknownField(
-    number=9992,
-    value=DescFieldValueList(
+    9992,
+    DescFieldValueList(
         element=ScalarType.STRING, packed=False, delimited_encoding=False
     ),
 )
 desc_unknown_map_field = DescUnknownField(
-    number=9993, value=DescFieldValueMap(key=ScalarType.STRING, value=ScalarType.INT32)
+    9993, DescFieldValueMap(key=ScalarType.STRING, value=ScalarType.INT32)
 )
 desc_unknown_message_field = DescUnknownField(
-    number=9994,
-    value=DescFieldValueMessage(
+    9994,
+    DescFieldValueMessage(
         message=ExplicitFieldsWithUnknowns.Msg.desc(),
         delimited_encoding=False,
         oneof=None,
@@ -74,8 +71,8 @@ def test_unknown_fields_retained() -> None:
     assert (
         msg[
             DescUnknownField(
-                number=9991,
-                value=DescFieldValueScalar(
+                9991,
+                DescFieldValueScalar(
                     scalar=ScalarType.INT32, default_value=0, oneof=None
                 ),
             )
@@ -148,8 +145,8 @@ def test_unknown_fields_access() -> None:
 
 def test_set_cyclic_unknown_message_field() -> None:
     desc_field = DescUnknownField(
-        number=9995,
-        value=DescFieldValueMessage(
+        9995,
+        DescFieldValueMessage(
             message=Recursive.desc(), delimited_encoding=False, oneof=None
         ),
     )
