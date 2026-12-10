@@ -1,0 +1,10 @@
+# Builds protobuf's conformance_test_runner with a hermetic LLVM toolchain so
+# the result does not depend on the compiler and linker installed on the host.
+# scripts/build.py points the protobuf module at the downloaded source matching
+# the protoc-runner version with --override_module.
+module(name = "protoc_runner")
+
+bazel_dep(name = "protobuf")
+bazel_dep(name = "llvm", version = "0.8.27")
+
+register_toolchains("@llvm//toolchain:all")

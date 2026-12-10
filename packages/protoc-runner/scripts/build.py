@@ -36,6 +36,7 @@ package_root = Path(__file__).parent.parent
 package_dir = package_root / "src" / "protoc"
 bin_dir = package_dir / "_bin"
 protos_dir = package_dir / "include"
+bazel_dir = package_root / "bazel"
 
 ver = importlib.metadata.version("protoc-runner")
 
@@ -63,20 +64,51 @@ def build_conformance_runner() -> Path:
     print(f"Fetching protobuf version {ver}", file=sys.stderr)  # noqa: T201
     repo_dir = _fetch_repo("protocolbuffers", "protobuf", ver)
 
-    bazel_cmd = ["bazel", "build", "//conformance:conformance_test_runner"]
+    target = "@protobuf//conformance:conformance_test_runner"
+    bazel_flags = [
+        f"--override_module=protobuf={repo_dir}",
+        f"--platforms={_bazel_platform()}",
+    ]
     if sys.platform == "darwin":
-        # Avoid Xcode requirement
-        bazel_cmd.append("--repo_env=BAZEL_NO_APPLE_CPP_TOOLCHAIN=1")
-        bazel_cmd.append("--macos_minimum_os=12.0")
-    elif sys.platform == "linux":
-        bazel_cmd.append("--features=fully_static_link")
-    subprocess.run(bazel_cmd, cwd=repo_dir, check=True)  # noqa: S603
-
-    shutil.copy2(
-        repo_dir / "bazel-bin" / "conformance" / "conformance_test_runner",
-        bin_dir / "conformance_test_runner",
+        bazel_flags.append("--macos_minimum_os=12.0")
+    subprocess.run(  # noqa: S603
+        ["bazel", "build", *bazel_flags, target],  # noqa: S607
+        cwd=bazel_dir,
+        check=True,
     )
+    output = subprocess.run(  # noqa: S603
+        ["bazel", "cquery", *bazel_flags, "--output=files", target],  # noqa: S607
+        cwd=bazel_dir,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    runner_path = bazel_dir / output
+    shutil.copy2(runner_path, bin_dir / runner_path.name)
     return repo_dir
+
+
+def _bazel_platform() -> str:
+    match platform.machine().lower():
+        case "amd64" | "x86_64":
+            arch = "x86_64"
+        case "aarch64" | "arm64":
+            arch = "aarch64"
+        case _:
+            msg = f"unsupported architecture {platform.machine()}"
+            raise RuntimeError(msg)
+    match sys.platform:
+        case "linux":
+            # musl links fully statically, so the same binary works on glibc and
+            # musl distributions.
+            return f"@llvm//platforms:linux_{arch}_musl"
+        case "darwin":
+            return f"@llvm//platforms:macos_{arch}"
+        case "win32":
+            return f"@llvm//platforms:windows_{arch}"
+        case _:
+            msg = f"unsupported platform {sys.platform}"
+            raise RuntimeError(msg)
 
 
 def _protoc_release_suffix() -> str:

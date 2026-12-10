@@ -1,0 +1,3 @@
+# protobuf is overridden with a local path and toolchains vary by host, so a
+# lockfile would not be reproducible.
+common --lockfile_mode=off
