@@ -120,7 +120,6 @@ class DescFile:
         proto: The compiler-generated descriptor.
     """
 
-    # Required so that only the runtime constructs descriptors.
     _internal_use_only: InitVar[Literal[True]]
 
     edition: Edition
@@ -155,7 +154,6 @@ class DescEnum:
         proto: The compiler-generated descriptor.
     """
 
-    # Required so that only the runtime constructs descriptors.
     _internal_use_only: InitVar[Literal[True]]
 
     type_name: str
@@ -218,7 +216,6 @@ class DescEnumValue:
         proto: The compiler-generated descriptor.
     """
 
-    # Required so that only the runtime constructs descriptors.
     _internal_use_only: InitVar[Literal[True]]
 
     name: str
@@ -258,7 +255,6 @@ class DescMessage:
         proto: The compiler-generated descriptor.
     """
 
-    # Required so that only the runtime constructs descriptors.
     _internal_use_only: InitVar[Literal[True]]
 
     type_name: str
@@ -579,7 +575,6 @@ class DescField:
         proto: The compiler-generated descriptor.
     """
 
-    # Required so that only the runtime constructs descriptors.
     _internal_use_only: InitVar[Literal[True]]
 
     name: str
@@ -663,7 +658,6 @@ class DescExtension:
         proto: The compiler-generated descriptor.
     """
 
-    # Required so that only the runtime constructs descriptors.
     _internal_use_only: InitVar[Literal[True]]
 
     name: str
@@ -714,7 +708,6 @@ class DescOneof:
         proto: The compiler-generated descriptor.
     """
 
-    # Required so that only the runtime constructs descriptors.
     _internal_use_only: InitVar[Literal[True]]
 
     name: str
@@ -746,7 +739,6 @@ class DescService:
         proto: The compiler-generated descriptor.
     """
 
-    # Required so that only the runtime constructs descriptors.
     _internal_use_only: InitVar[Literal[True]]
 
     type_name: str
@@ -777,7 +769,6 @@ class DescMethod:
         proto: The compiler-generated descriptor.
     """
 
-    # Required so that only the runtime constructs descriptors.
     _internal_use_only: InitVar[Literal[True]]
 
     name: str
@@ -808,7 +799,6 @@ class DescComments:
         source_path: The source code info path identifying the element.
     """
 
-    # Required so that only the runtime constructs descriptors.
     _internal_use_only: InitVar[Literal[True]]
 
     leading_detached: Sequence[str]
