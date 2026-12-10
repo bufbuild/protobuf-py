@@ -37,6 +37,7 @@ from .gen.conformance.conformance_pb import (
 )
 from .gen.conformance.messages import (
     test_messages_edition2023_pb,
+    test_messages_edition2026_pb,
     test_messages_edition_unstable_pb,
     test_messages_proto2_editions_pb,
     test_messages_proto2_pb,
@@ -51,6 +52,7 @@ REGISTRY: Registry = Registry(
     test_messages_proto2_editions_pb.desc(),
     test_messages_proto3_editions_pb.desc(),
     test_messages_edition2023_pb.desc(),
+    test_messages_edition2026_pb.desc(),
     any_pb.desc(),
     duration_pb.desc(),
     empty_pb.desc(),

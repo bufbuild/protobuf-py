@@ -639,7 +639,8 @@ def _parse_int(desc: DescField | DescExtension, json: JsonValue) -> int:
     if isinstance(json, float):
         f = json
     elif isinstance(json, str):
-        if not json or json.strip() != json:
+        # int() and float() also accept non-ASCII Unicode digits.
+        if not json or not json.isascii() or json.strip() != json:
             raise _field_error(desc, f"invalid integer value: {json}")
         try:
             return int(json, 10)  # Default base parses any valid Python literal
@@ -668,7 +669,8 @@ def _parse_float(desc: DescField | DescExtension, json: JsonValue) -> float:
     elif isinstance(json, str):
         if json in ("Infinity", "-Infinity", "NaN"):
             return float(json)
-        if not json or json.strip() != json:
+        # float() also accepts non-ASCII Unicode digits.
+        if not json or not json.isascii() or json.strip() != json:
             raise _field_error(desc, f"invalid float/double value: {json}")
         try:
             f = float(json)
