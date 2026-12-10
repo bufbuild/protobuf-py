@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, cast, get_args
 import pytest
 from xdist.scheduler import EachScheduling
 
+from tests._gencode import check_gencode_since
 from tests._implementation import (
     IMPLEMENTATION_ENV,
     Implementation,
@@ -50,6 +51,11 @@ _IMPLEMENTATIONS: tuple[Implementation, ...] = (
 def pytest_configure(config: pytest.Config) -> None:  # noqa: ARG001
     # Runs before collection imports protobuf.
     hide_native_extension()
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    for marker in item.iter_markers("gencode_since"):
+        check_gencode_since(*marker.args)
 
 
 @pytest.fixture(params=_IMPLEMENTATIONS)
@@ -101,8 +107,6 @@ def pytest_xdist_make_scheduler(
 @pytest.fixture
 def protoc(monkeypatch: pytest.MonkeyPatch) -> Protoc:
     """Fixture providing a :class:`Protoc` for compiling proto source."""
-    # protoc has no wheels for some platforms scripts/check_wheels.py runs on.
-    pytest.importorskip("protoc")
     from tests._protoc import Protoc  # noqa: PLC0415
 
     return Protoc(monkeypatch)

@@ -18,31 +18,37 @@ import re
 
 from protobuf._version import __version__
 
-_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:rc(\d+))?")
+_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
-def _convert_version(version: str) -> tuple[int, ...]:
-    m = _VERSION_RE.fullmatch(version)
+def convert_version(version: str) -> tuple[int, ...]:
+    m = _VERSION_RE.match(version)
     if m is None:
         msg = f"unsupported version format: {version!r}"
         raise ValueError(msg)
-    major, minor, patch, rc = m.groups()
-    # Sort rc before released versions.
-    pre = (0, int(rc)) if rc is not None else (1, 0)
-    return (int(major), int(minor), int(patch), *pre)
+    major, minor, patch = m.groups()
+    # codegen should never break between pre-releases of the same version.
+    # Ignoring suffixes allows releasing a rc supporting a version of
+    # the previous major when possible. This can give users a chance to
+    # update codegen to the rc independently of the runtime upgrade.
+    return (int(major), int(minor), int(patch))
 
 
-_version_tuple = _convert_version(__version__)
+def format_version(version: tuple[int, ...]) -> str:
+    return ".".join(str(part) for part in version)
 
-_min_codegen_version = _convert_version("0.6.0")
+
+version_tuple = convert_version(__version__)
+
+min_codegen_version = convert_version("0.6.0")
 
 
 def check_version(codegen_version: str) -> None:
     """Checks the protoc-gen-py version used to generate code is compatible with the current runtime."""
-    codegen_version_tuple = _convert_version(codegen_version)
-    if codegen_version_tuple < _min_codegen_version:
-        msg = f"codegen version {codegen_version} is older than the minimum required version {_min_codegen_version}. Update protoc-gen-py."
+    codegen_version_tuple = convert_version(codegen_version)
+    if codegen_version_tuple < min_codegen_version:
+        msg = f"codegen version {codegen_version} is older than the minimum required version {format_version(min_codegen_version)}. Update protoc-gen-py."
         raise RuntimeError(msg)
-    if codegen_version_tuple > _version_tuple:
+    if codegen_version_tuple > version_tuple:
         msg = f"codegen version {codegen_version} is newer than the installed protobuf-py version {__version__}. Update protobuf-py."
         raise RuntimeError(msg)
