@@ -29,7 +29,6 @@ from ._descriptors import (
     DescFieldValueSingular,
     DescMessage,
     DescOneof,
-    DescUnknownField,
 )
 from ._extension import Extension
 from ._field_values import default_value, is_zero_value
@@ -37,7 +36,12 @@ from ._from_binary import FromBinaryOptions, read_message
 from ._native_message import object_setattr
 from ._oneof import Oneof
 from ._to_binary import ToBinaryOptions, write_message
-from ._unknown import get_unknown_field, has_unknown_field, set_unknown_field
+from ._unknown import (
+    UnknownField,
+    get_unknown_field,
+    has_unknown_field,
+    set_unknown_field,
+)
 from ._wire import BinaryReader, BinaryWriter
 
 if TYPE_CHECKING:
@@ -328,16 +332,16 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         del self[self._resolve_field(key)]
 
     @overload
-    def __getitem__(self, key: DescField | DescUnknownField, /) -> Any: ...
+    def __getitem__(self, key: DescField | UnknownField, /) -> Any: ...
 
     @overload
     def __getitem__(self, key: Extension[M, E], /) -> E: ...
 
-    def __getitem__(self, key: DescField | DescUnknownField | Extension, /) -> Any:
+    def __getitem__(self, key: DescField | UnknownField | Extension, /) -> Any:
         """Get a field value by descriptor.
 
         Args:
-            key: A `DescField`, `DescUnknownField`, or `Extension`.
+            key: A `DescField`, `UnknownField`, or `Extension`.
 
         Returns:
             The field value, or the default if unset. For message fields the
@@ -348,9 +352,9 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
 
         Raises:
             KeyError: If the field does not exist on this message.
-            TypeError: If the key is not a DescField, DescUnknownField, or Extension.
+            TypeError: If the key is not a DescField, UnknownField, or Extension.
         """
-        if isinstance(key, (Extension, DescUnknownField)):
+        if isinstance(key, (Extension, UnknownField)):
             if isinstance(key, Extension):
                 key._assert_message_type(self)
                 number = key._desc.number
@@ -381,28 +385,28 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         return getattr(self, member.local_name)
 
     @overload
-    def __setitem__(self, key: DescField | DescUnknownField, value: Any, /) -> None: ...
+    def __setitem__(self, key: DescField | UnknownField, value: Any, /) -> None: ...
 
     @overload
     def __setitem__(self, key: Extension[M, E], value: E, /) -> None: ...
 
     def __setitem__(
-        self, key: DescField | DescUnknownField | Extension, value: Any, /
+        self, key: DescField | UnknownField | Extension, value: Any, /
     ) -> None:
         """Set a field value by descriptor or proto name.
 
         Fields in a oneof can be set like regular fields, which resets siblings.
 
         Args:
-            key: A `DescField`, `DescUnknownField`, or `Extension`. If key is a oneof, a
+            key: A `DescField`, `UnknownField`, or `Extension`. If key is a oneof, a
                 [`Oneof`][] is accepted.
             value: The value to assign.
 
         Raises:
             KeyError: If the field does not exist on this message.
-            TypeError: If the key is not a DescField, DescUnknownField, or Extension.
+            TypeError: If the key is not a DescField, UnknownField, or Extension.
         """
-        if isinstance(key, (Extension, DescUnknownField)):
+        if isinstance(key, (Extension, UnknownField)):
             if isinstance(key, Extension):
                 key._assert_message_type(self)
                 number = key._desc.number
@@ -432,12 +436,12 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
                 self._set_field_number_present(member.number)
 
     @overload
-    def __contains__(self, key: DescField | DescUnknownField, /) -> bool: ...
+    def __contains__(self, key: DescField | UnknownField, /) -> bool: ...
 
     @overload
     def __contains__(self, key: Extension[M, E], /) -> bool: ...
 
-    def __contains__(self, key: DescField | DescUnknownField | Extension, /) -> bool:
+    def __contains__(self, key: DescField | UnknownField | Extension, /) -> bool:
         """Check if a field is set (e.g., `desc in msg`).
 
         For fields with explicit presence, checks if the field has been set.
@@ -445,7 +449,7 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         default value.
 
         Args:
-            key: A `DescField`, `DescUnknownField`, or `Extension`. If key is a oneof, a
+            key: A `DescField`, `UnknownField`, or `Extension`. If key is a oneof, a
                 [`Oneof`][] is accepted.
 
         Returns:
@@ -454,9 +458,9 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
 
         Raises:
             KeyError: If the field does not exist on this message.
-            TypeError: If the key is not a DescField, DescUnknownField, or Extension.
+            TypeError: If the key is not a DescField, UnknownField, or Extension.
         """
-        if isinstance(key, (Extension, DescUnknownField)):
+        if isinstance(key, (Extension, UnknownField)):
             if isinstance(key, Extension):
                 if not key._is_correct_message_type(self):
                     return False
@@ -486,12 +490,12 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         return not is_zero_value(field_value, getattr(self, member.local_name))
 
     @overload
-    def __delitem__(self, key: DescField | DescUnknownField, /) -> None: ...
+    def __delitem__(self, key: DescField | UnknownField, /) -> None: ...
 
     @overload
     def __delitem__(self, key: Extension[M, E], /) -> None: ...
 
-    def __delitem__(self, key: DescField | DescUnknownField | Extension, /) -> None:
+    def __delitem__(self, key: DescField | UnknownField | Extension, /) -> None:
         """Clear a field by its key (e.g., `del msg[desc]`).
 
         Clears the field to its default value. Does not delete the attribute.
@@ -499,13 +503,13 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         for repeated/map fields, clears to an empty `list`/`dict`.
 
         Args:
-            key: A `DescField`, `DescUnknownField`, or `Extension`.
+            key: A `DescField`, `UnknownField`, or `Extension`.
 
         Raises:
             KeyError: If the field does not exist on this message.
-            TypeError: If the key is not a DescField, DescUnknownField, or Extension.
+            TypeError: If the key is not a DescField, UnknownField, or Extension.
         """
-        if isinstance(key, (Extension, DescUnknownField)):
+        if isinstance(key, (Extension, UnknownField)):
             if isinstance(key, Extension):
                 key._assert_message_type(self)
                 number = key._desc.number

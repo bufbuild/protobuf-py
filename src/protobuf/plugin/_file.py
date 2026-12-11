@@ -16,8 +16,8 @@ from __future__ import annotations
 import pkgutil
 import sys
 from collections import defaultdict
-from contextlib import AbstractContextManager, contextmanager
-from typing import TYPE_CHECKING, Any, Final, Protocol, assert_never
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Literal, assert_never, final
 
 import protobuf.wkt.google.protobuf
 import protobuf.wkt.google.protobuf.compiler
@@ -68,13 +68,47 @@ the second is the module itself for member imports.
 """
 
 
-class File(Protocol):
+@final
+class File:
     """A Python file that will have content generated based on the operations on this object."""
+
+    def __init__(
+        self,
+        *,
+        _internal_use_only: Literal[True],
+        path: str,
+        module: Module,
+        file_to_generate: frozenset[str],
+        plugin_name: str,
+        plugin_version: str,
+        parameter: str,
+        escape_module_with_hash: bool = False,
+        map_imports: MapImports = (),
+    ) -> None:
+        self._path = path
+        self._module = module
+        self._file_to_generate = file_to_generate
+        self._plugin_name = plugin_name
+        self._plugin_version = plugin_version
+        self._parameter = parameter
+        self._escape_module_with_hash = escape_module_with_hash
+        self._map_imports = map_imports
+        self._indent = 0
+        self._type_checking = False
+        self._in_doc = False
+        self._has_preamble = False
+        self._preamble_proto_name: str | None = None
+        self._before_imports = False
+        self._elements: list[str | Ident] = []
+        self._pre_elements: list[str | Ident] = []
+        self._runtime_imports: dict[Module, set[Ident]] = defaultdict(set)
+        self._type_imports: dict[Module, set[Ident]] = defaultdict(set)
+        self._pre_imports: dict[Module, set[Ident]] = defaultdict(set)
 
     @property
     def path(self) -> str:
         """The path of the file to generate, relative to the output directory."""
-        ...
+        return self._path
 
     def print(self, *args: object) -> None:
         """Add a line to the file.
@@ -94,8 +128,13 @@ class File(Protocol):
                 - `list` values are recursively flattened.
                 - Other values are formatted with `f"{arg}"`.
         """
+        elements: list[str | Ident] = [self._to_el(arg) for arg in _flatten(args)]
+        if all(element == "" for element in elements):
+            self._elements.append("\n")
+            return
+        self._elements.extend([_INDENT * self._indent, *elements, "\n"])
 
-    def ident(self, name: str, *, type_only: bool = False) -> Ident:
+    def ident(self, name: str, /, *, type_only: bool = False) -> Ident:
         """Return an identifier scoped to this file's module.
 
         Args:
@@ -106,9 +145,10 @@ class File(Protocol):
         Returns:
             An `Ident` linked to this file's module.
         """
-        ...
+        return self._module.ident(name, type_only=type_only)
 
-    def scope(self, *args: object) -> AbstractContextManager[None]:
+    @contextmanager
+    def scope(self, *args: object) -> Generator[None]:
         """Open an indented scope.
 
         Prints `args` as the scope header and indents all subsequent
@@ -127,9 +167,15 @@ class File(Protocol):
             #     field: str
             ```
         """
-        ...
+        self.print(*args)
+        self._indent += 1
+        try:
+            yield
+        finally:
+            self._indent -= 1
 
-    def type_checking(self) -> AbstractContextManager[None]:
+    @contextmanager
+    def type_checking(self) -> Generator[None]:
         """Open an `if TYPE_CHECKING:` scope.
 
         Emits `if TYPE_CHECKING:` as a scope header and marks all
@@ -152,9 +198,19 @@ class File(Protocol):
             # The import for Foo is emitted under TYPE_CHECKING.
             ```
         """
-        ...
+        if self._type_checking:
+            msg = "already in a typechecking context"
+            raise RuntimeError(msg)
 
-    def before_imports(self) -> AbstractContextManager[None]:
+        try:
+            with self.scope("if ", _TYPE_CHECKING, ":"):
+                self._type_checking = True
+                yield
+        finally:
+            self._type_checking = False
+
+    @contextmanager
+    def before_imports(self) -> Generator[None]:
         """Open a block emitted before all imports except `from __future__`.
 
         Identifiers printed inside the block are imported immediately
@@ -173,29 +229,40 @@ class File(Protocol):
         Examples:
             ```python
             with f.before_imports():
-                f.print(Module("protobuf._codegen").ident("check_version"), '("1.0.0")')
+                f.print(Module("myplugin._codegen").ident("check_version"), '("1.0.0")')
 
             # Output:
             # from __future__ import annotations
             #
-            # from protobuf._codegen import check_version
+            # from myplugin._codegen import check_version
             #
             # check_version("1.0.0")
             #
             # <remaining imports>
             ```
         """
-        ...
+        if self._before_imports or self._type_checking or self._in_doc:
+            msg = "before_imports cannot be nested or used in a typechecking or doc context"
+            raise RuntimeError(msg)
+        self._before_imports = True
+        self._elements, self._pre_elements = self._pre_elements, self._elements
+        try:
+            yield
+        finally:
+            self._elements, self._pre_elements = self._pre_elements, self._elements
+            self._before_imports = False
 
-    def preamble(self, desc: DescFile) -> None:
+    def preamble(self, desc: DescFile, /) -> None:
         """Add a `DO NOT EDIT` preamble derived from `desc`.
 
         Args:
             desc: The file descriptor whose proto name is used in the preamble.
         """
-        ...
+        self._has_preamble = True
+        self._preamble_proto_name = desc.name
 
-    def doc(self, *args: object) -> AbstractContextManager[None]:
+    @contextmanager
+    def doc(self, *args: object) -> Generator[None]:
         r'''Open a Python docstring.
 
         Prints opening `"""` (with `args` on the same line if
@@ -251,97 +318,6 @@ class File(Protocol):
             # """
             ```
         '''
-        ...
-
-
-class _File:
-    if TYPE_CHECKING:
-        path: Final[str]
-        module: Final[Module]
-
-    def __init__(
-        self,
-        path: str,
-        module: Module,
-        file_to_generate: frozenset[str],
-        plugin_name: str,
-        plugin_version: str,
-        parameter: str,
-        *,
-        escape_module_with_hash: bool = False,
-        map_imports: MapImports = (),
-    ) -> None:
-        self.path = path
-        self.module = module
-        self._file_to_generate = file_to_generate
-        self._plugin_name = plugin_name
-        self._plugin_version = plugin_version
-        self._parameter = parameter
-        self._escape_module_with_hash = escape_module_with_hash
-        self._map_imports = map_imports
-        self._indent = 0
-        self._type_checking = False
-        self._in_doc = False
-        self._has_preamble = False
-        self._preamble_proto_name: str | None = None
-        self._before_imports = False
-        self._elements: list[str | Ident] = []
-        self._pre_elements: list[str | Ident] = []
-        self._runtime_imports: dict[Module, set[Ident]] = defaultdict(set)
-        self._type_imports: dict[Module, set[Ident]] = defaultdict(set)
-        self._pre_imports: dict[Module, set[Ident]] = defaultdict(set)
-
-    def print(self, *args: object) -> None:
-        elements: list[str | Ident] = [self._to_el(arg) for arg in _flatten(args)]
-        if all(element == "" for element in elements):
-            self._elements.append("\n")
-            return
-        self._elements.extend([_INDENT * self._indent, *elements, "\n"])
-
-    def ident(self, name: str, *, type_only: bool = False) -> Ident:
-        return self.module.ident(name, type_only=type_only)
-
-    @contextmanager
-    def scope(self, *args: object) -> Generator[None, Any, None]:
-        self.print(*args)
-        self._indent += 1
-        try:
-            yield
-        finally:
-            self._indent -= 1
-
-    @contextmanager
-    def type_checking(self) -> Generator[None, Any, None]:
-        if self._type_checking:
-            msg = "already in a typechecking context"
-            raise RuntimeError(msg)
-
-        try:
-            with self.scope("if ", _TYPE_CHECKING, ":"):
-                self._type_checking = True
-                yield
-        finally:
-            self._type_checking = False
-
-    @contextmanager
-    def before_imports(self) -> Generator[None, Any, None]:
-        if self._before_imports or self._type_checking or self._in_doc:
-            msg = "before_imports cannot be nested or used in a typechecking or doc context"
-            raise RuntimeError(msg)
-        self._before_imports = True
-        self._elements, self._pre_elements = self._pre_elements, self._elements
-        try:
-            yield
-        finally:
-            self._elements, self._pre_elements = self._pre_elements, self._elements
-            self._before_imports = False
-
-    def preamble(self, desc: DescFile) -> None:
-        self._has_preamble = True
-        self._preamble_proto_name = desc.name
-
-    @contextmanager
-    def doc(self, *args: object) -> Generator[None, Any, None]:
         self._in_doc = True
         # Build the opening line manually: the '"""' prefix must not
         # be escaped, but user-provided args must be.
@@ -414,7 +390,7 @@ class _File:
             return ident
         is_module_import = isinstance(ident._desc, DescFile)
         if not is_module_import and _module_segments(ident.module) == _module_segments(
-            self.module
+            self._module
         ):
             # References to symbols in this file are not imports.
             return ident
@@ -449,7 +425,7 @@ class _File:
                 _desc=ident._desc,
             )
 
-        self_segments = _module_segments(self.module)
+        self_segments = _module_segments(self._module)
         import_segments = _module_segments(ident.module)
         # A DescFile ident is a module within its package, not a symbol of it,
         # so a package's __init__.py still has to import it.
@@ -457,7 +433,7 @@ class _File:
             path = ""
         else:
             package_segments = (
-                self_segments if _is_init_py(self.path) else self_segments[:-1]
+                self_segments if _is_init_py(self._path) else self_segments[:-1]
             )
             shared = _shared_prefix_len(package_segments, import_segments)
             leading_dots = len(package_segments) - shared + 1
@@ -467,7 +443,7 @@ class _File:
         )
 
 
-def write(file: _File, path: str, *, no_fmt_off: bool = False) -> str:
+def write(file: File, path: str, *, no_fmt_off: bool = False) -> str:
     """Writes the file contents to string and returns that.
 
     We sort and group imports similar to ruff.
@@ -670,7 +646,7 @@ class _AliasResolver:
     Symbols that belong to the file take precedence.
     """
 
-    def __init__(self, file: _File) -> None:
+    def __init__(self, file: File) -> None:
         # Mark all identifiers of the current file as seen to avoid aliases.
         self._seen: dict[str, list[Ident]] = {
             ident.name: [ident] for ident in file._runtime_imports[Module("")]

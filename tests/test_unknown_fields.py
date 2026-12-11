@@ -21,29 +21,29 @@ from protobuf import (
     DescFieldValueMap,
     DescFieldValueMessage,
     DescFieldValueScalar,
-    DescUnknownField,
     ScalarType,
+    UnknownField,
 )
 from tests.gen.enums_pb import Color
 from tests.gen.messages_pb import ExplicitFields, ExplicitFieldsWithUnknowns, Recursive
 
-desc_unknown_double_field = DescUnknownField(
-    9990, DescFieldValueScalar(ScalarType.DOUBLE, default_value=0.0, oneof=None)
+desc_unknown_double_field = UnknownField(
+    9990, DescFieldValueScalar(scalar=ScalarType.DOUBLE, default_value=0.0, oneof=None)
 )
-desc_unknown_enum_field = DescUnknownField(
+desc_unknown_enum_field = UnknownField(
     9991,
     DescFieldValueEnum(enum=Color.desc(), default_value=Color.UNSPECIFIED, oneof=None),
 )
-desc_unknown_repeated_field = DescUnknownField(
+desc_unknown_repeated_field = UnknownField(
     9992,
     DescFieldValueList(
         element=ScalarType.STRING, packed=False, delimited_encoding=False
     ),
 )
-desc_unknown_map_field = DescUnknownField(
+desc_unknown_map_field = UnknownField(
     9993, DescFieldValueMap(key=ScalarType.STRING, value=ScalarType.INT32)
 )
-desc_unknown_message_field = DescUnknownField(
+desc_unknown_message_field = UnknownField(
     9994,
     DescFieldValueMessage(
         message=ExplicitFieldsWithUnknowns.Msg.desc(),
@@ -70,9 +70,11 @@ def test_unknown_fields_retained() -> None:
     # If enum descriptor isn't available or a closed enum, can still access as an int
     assert (
         msg[
-            DescUnknownField(
+            UnknownField(
                 9991,
-                DescFieldValueScalar(ScalarType.INT32, default_value=0, oneof=None),
+                DescFieldValueScalar(
+                    scalar=ScalarType.INT32, default_value=0, oneof=None
+                ),
             )
         ]
         == 1
@@ -142,7 +144,7 @@ def test_unknown_fields_access() -> None:
 
 
 def test_set_cyclic_unknown_message_field() -> None:
-    desc_field = DescUnknownField(
+    desc_field = UnknownField(
         9995,
         DescFieldValueMessage(
             message=Recursive.desc(), delimited_encoding=False, oneof=None

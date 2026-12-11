@@ -158,6 +158,7 @@ def add_file(reg: Registry, proto: FileDescriptorProto, stubs: _StubMap) -> None
         services=services,
         deprecated=proto.options.deprecated if proto.options else False,
         proto=proto,
+        _internal_use_only=True,
     )
 
     enums.extend(
@@ -220,6 +221,7 @@ def _add_enum(
         deprecated=proto.options.deprecated if proto.options else False,
         proto=proto,
         _type=stub,
+        _internal_use_only=True,
     )
     if stub:
         stub._desc = desc_enum
@@ -248,6 +250,7 @@ def _add_enum(
             json_name=_enum_value_json_name(value_proto),
             deprecated=value_proto.options.deprecated if value_proto.options else False,
             proto=value_proto,
+            _internal_use_only=True,
         )
         values.append(desc_value)
         values_by_number[value_proto.number] = desc_value
@@ -313,6 +316,7 @@ def _add_message(
         _local_name=local_name,
         _local_qualname=local_qualname,
         _type=stub,
+        _internal_use_only=True,
     )
     if stub:
         stub._desc = desc_message
@@ -479,6 +483,7 @@ def _build_field(
         deprecated=proto.options.deprecated if proto.options else False,
         presence=_get_field_presence(proto, msg, in_oneof=in_oneof),
         proto=proto,
+        _internal_use_only=True,
     )
 
 
@@ -515,6 +520,7 @@ def _add_extension(
         presence=_get_field_presence(proto, file, is_ext=True),
         proto=proto,
         _type=stub,
+        _internal_use_only=True,
     )
 
     if stub:
@@ -536,6 +542,7 @@ def _build_oneof(
         fields=fields,
         proto=proto,
         _fields_by_name=fields_by_name,
+        _internal_use_only=True,
     )
 
 
@@ -553,6 +560,7 @@ def _add_service(
         methods=methods,
         deprecated=svc_proto.options.deprecated if svc_proto.options else False,
         proto=svc_proto,
+        _internal_use_only=True,
     )
 
     for proto in svc_proto.method:
@@ -606,6 +614,7 @@ def _build_method(
         idempotency=cast("MethodOptions.IdempotencyLevel", idempotency),
         deprecated=method_proto.options.deprecated if method_proto.options else False,
         proto=method_proto,
+        _internal_use_only=True,
     )
 
 

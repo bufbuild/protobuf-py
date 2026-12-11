@@ -13,7 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
-from dataclasses import dataclass, field as dataclassfield
+from dataclasses import InitVar, dataclass, field as dataclassfield
 from enum import IntEnum
 from typing import TYPE_CHECKING, Literal, TypeAlias, assert_never, cast, final
 
@@ -100,7 +100,7 @@ class FieldPresence(IntEnum):
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescFile:
     """Describes a protobuf source file.
 
@@ -120,6 +120,8 @@ class DescFile:
         proto: The compiler-generated descriptor.
     """
 
+    _internal_use_only: InitVar[Literal[True]]
+
     edition: Edition
     name: str
     dependencies: Sequence[DescFile]
@@ -135,7 +137,7 @@ class DescFile:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescEnum:
     """Describes an enumeration in a protobuf source file.
 
@@ -152,6 +154,8 @@ class DescEnum:
         proto: The compiler-generated descriptor.
     """
 
+    _internal_use_only: InitVar[Literal[True]]
+
     type_name: str
     name: str
     file: DescFile
@@ -162,20 +166,20 @@ class DescEnum:
     proto: EnumDescriptorProto
 
     _values_by_number: dict[int, DescEnumValue] = dataclassfield(
-        repr=False, compare=False, hash=False, kw_only=True
+        repr=False, compare=False, hash=False
     )
     """Enum value descriptor mapping from enum number, for lookup during binary parsing."""
     _values_by_name: dict[str, DescEnumValue] = dataclassfield(
-        repr=False, compare=False, hash=False, kw_only=True
+        repr=False, compare=False, hash=False
     )
     """Enum value descriptor mapping from protobuf source name, for lookup during JSON parsing."""
     _values_by_json_name: dict[str, DescEnumValue] = dataclassfield(
-        repr=False, compare=False, hash=False, kw_only=True
+        repr=False, compare=False, hash=False
     )
     """Enum value descriptor mapping from custom JSON name, for lookup during JSON parsing."""
-    _local_name: str = dataclassfield(kw_only=True)
+    _local_name: str = dataclassfield()
     """The name of the Python class that represents the enum."""
-    _local_qualname: str = dataclassfield(kw_only=True)
+    _local_qualname: str = dataclassfield()
     """The qualified name of the Python class that represents the enum, including parents."""
 
     @property
@@ -188,7 +192,7 @@ class DescEnum:
         return _type
 
     _type: builtins.type[Enum] | None = dataclassfield(
-        default=None, init=True, repr=False, compare=False, hash=False, kw_only=True
+        default=None, init=True, repr=False, compare=False, hash=False
     )
 
     def __str__(self) -> str:
@@ -196,7 +200,7 @@ class DescEnum:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescEnumValue:
     """Describes an individual value of an enumeration in a protobuf source file.
 
@@ -212,6 +216,8 @@ class DescEnumValue:
         proto: The compiler-generated descriptor.
     """
 
+    _internal_use_only: InitVar[Literal[True]]
+
     name: str
     local_name: str
     parent: DescEnum
@@ -225,7 +231,7 @@ class DescEnumValue:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescMessage:
     """Describes a message declaration in a protobuf source file.
 
@@ -249,6 +255,8 @@ class DescMessage:
         proto: The compiler-generated descriptor.
     """
 
+    _internal_use_only: InitVar[Literal[True]]
+
     type_name: str
     name: str
     file: DescFile
@@ -263,13 +271,9 @@ class DescMessage:
     proto: DescriptorProto
 
     # Private attributes eagerly resolvable
-    _local_name: str = dataclassfield(
-        repr=False, compare=False, hash=False, kw_only=True
-    )
+    _local_name: str = dataclassfield(repr=False, compare=False, hash=False)
     """The name of the Python class that represents the message."""
-    _local_qualname: str = dataclassfield(
-        repr=False, compare=False, hash=False, kw_only=True
-    )
+    _local_qualname: str = dataclassfield(repr=False, compare=False, hash=False)
 
     # Private attributes populated in finish_init.
     _fields_by_local_name: dict[str, DescField] = dataclassfield(
@@ -395,7 +399,7 @@ class DescMessage:
         return _type
 
     _type: builtins.type[Message] | None = dataclassfield(
-        default=None, init=True, repr=False, compare=False, hash=False, kw_only=True
+        default=None, init=True, repr=False, compare=False, hash=False
     )
 
     def __str__(self) -> str:
@@ -403,7 +407,7 @@ class DescMessage:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescFieldValueScalar:
     """Describes the value of a scalar field declaration in a protobuf source file.
 
@@ -420,7 +424,7 @@ class DescFieldValueScalar:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescFieldValueMessage:
     """Describes the value of a message field declaration in a protobuf source file.
 
@@ -438,7 +442,7 @@ class DescFieldValueMessage:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescFieldValueEnum:
     """Describes the value of an enum field declaration in a protobuf source file.
 
@@ -455,7 +459,7 @@ class DescFieldValueEnum:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescFieldValueMap:
     """Describes the value of a map field declaration in a protobuf source file.
 
@@ -486,7 +490,7 @@ class DescFieldValueMap:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescFieldValueList:
     """Describes the value of a repeated field declaration in a protobuf source file.
 
@@ -554,7 +558,7 @@ DescFieldValue: TypeAlias = (
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescField:
     """Describes a field declaration in a protobuf source file.
 
@@ -571,6 +575,8 @@ class DescField:
         proto: The compiler-generated descriptor.
     """
 
+    _internal_use_only: InitVar[Literal[True]]
+
     name: str
     value: DescFieldValue
     parent: DescMessage
@@ -581,7 +587,7 @@ class DescField:
     presence: FieldPresence
     proto: FieldDescriptorProto
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, _internal_use_only: Literal[True]) -> None:
         match self.value:
             case DescFieldValueScalar(scalar=scalar):
                 wire_type = _scalar_wire_type(scalar)
@@ -632,7 +638,7 @@ class DescField:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescExtension:
     """Describes an extension in a protobuf source file.
 
@@ -651,6 +657,8 @@ class DescExtension:
             See <https://protobuf.dev/programming-guides/field_presence/>.
         proto: The compiler-generated descriptor.
     """
+
+    _internal_use_only: InitVar[Literal[True]]
 
     name: str
     value: (
@@ -679,7 +687,7 @@ class DescExtension:
         return _type
 
     _type: Extension | None = dataclassfield(
-        default=None, init=True, repr=False, compare=False, hash=False, kw_only=True
+        default=None, init=True, repr=False, compare=False, hash=False
     )
 
     def __str__(self) -> str:
@@ -687,7 +695,7 @@ class DescExtension:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescOneof:
     """Describes a oneof group in a protobuf source file.
 
@@ -700,6 +708,8 @@ class DescOneof:
         proto: The compiler-generated descriptor.
     """
 
+    _internal_use_only: InitVar[Literal[True]]
+
     name: str
     local_name: str
     parent: DescMessage
@@ -707,7 +717,7 @@ class DescOneof:
     proto: OneofDescriptorProto
 
     _fields_by_name: dict[str, DescField] = dataclassfield(
-        repr=False, compare=False, hash=False, kw_only=True
+        repr=False, compare=False, hash=False
     )
     """Field descriptor mapping from protobuf source name, for lookup in validation."""
 
@@ -716,7 +726,7 @@ class DescOneof:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescService:
     """Describes a service declaration in a protobuf source file.
 
@@ -728,6 +738,8 @@ class DescService:
         deprecated: Marked as deprecated in the protobuf source.
         proto: The compiler-generated descriptor.
     """
+
+    _internal_use_only: InitVar[Literal[True]]
 
     type_name: str
     name: str
@@ -741,7 +753,7 @@ class DescService:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescMethod:
     """Describes an RPC declaration in a protobuf source file.
 
@@ -756,6 +768,8 @@ class DescMethod:
         deprecated: Marked as deprecated in the protobuf source.
         proto: The compiler-generated descriptor.
     """
+
+    _internal_use_only: InitVar[Literal[True]]
 
     name: str
     parent: DescService
@@ -773,7 +787,7 @@ class DescMethod:
 
 
 @final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
+@dataclass(repr=False, eq=False, frozen=True, slots=True, kw_only=True)
 class DescComments:
     """Comments associated with a protobuf source location.
 
@@ -784,6 +798,8 @@ class DescComments:
         trailing: Comment appearing after the element, if any.
         source_path: The source code info path identifying the element.
     """
+
+    _internal_use_only: InitVar[Literal[True]]
 
     leading_detached: Sequence[str]
     leading: str | None
@@ -861,21 +877,3 @@ def _create_extension(desc: DescExtension) -> Extension[Message, object]:
     ext = Extension[Message, object]()
     ext._desc = desc
     return ext
-
-
-@final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
-class DescUnknownField:
-    """Description of an unknown field in a protobuf message.
-
-    When a [Message][] is parsed from data with fields not present in the message definition,
-    those fields are stored as unknown fields. This class can be initialized and passed to
-    container methods to access structured data in unknown fields.
-
-    Attributes:
-        number: The field number of the unknown field.
-        value: Description of the value of the unknown field.
-    """
-
-    number: int
-    value: DescFieldValue

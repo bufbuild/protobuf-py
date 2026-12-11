@@ -22,7 +22,7 @@ from protobuf import maximum_supported_edition, minimum_supported_edition
 from protobuf.plugin._file import write
 from protobuf.plugin._map_imports import compile_map_imports
 from protobuf.plugin._options import parse_options
-from protobuf.plugin._schema import _Schema
+from protobuf.plugin._schema import Schema
 from protobuf.wkt.google.protobuf.compiler.plugin_pb import (
     CodeGeneratorRequest,
     CodeGeneratorResponse,
@@ -32,8 +32,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from _typeshed import DataclassInstance
-
-    from protobuf.plugin._schema import Schema
 
 D = TypeVar("D", bound="DataclassInstance")
 T = TypeVar("T")
@@ -163,15 +161,16 @@ def run(
 
         plugin_options = _parse_plugin_options(options, remaining_parameter)
 
-        schema = _Schema(
-            req,
-            plugin_options,
+        schema = Schema(
+            req=req,
+            options=plugin_options,
             minimum_edition=minimum_edition,
             maximum_edition=maximum_edition,
             name=name,
             version=version,
             escape_module_with_hash=fw_opts.escape_module_with_hash,
             map_imports=compile_map_imports(fw_opts.map_imports),
+            _internal_use_only=True,
         )
 
         generate(schema)
