@@ -13,14 +13,14 @@
 # limitations under the License.
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Generic, Protocol, TypeVar, overload
+from typing import TYPE_CHECKING, Generic, TypeVar, final, overload
 
 from protobuf import DescFile
 from protobuf._file_registry import _get_file_edition
 from protobuf.wkt import FileDescriptorSet
 from protobuf.wkt.google.protobuf.descriptor_pb import Edition
 
-from ._file import File, _File
+from ._file import File
 from ._ident import Module
 
 if TYPE_CHECKING:
@@ -33,23 +33,68 @@ if TYPE_CHECKING:
 T_co = TypeVar("T_co", covariant=True)
 
 
-class Schema(Protocol[T_co]):
+@final
+class Schema(Generic[T_co]):
     """Schema describes the files and types that the plugin is requested to generate."""
+
+    def __init__(
+        self,
+        *,
+        req: CodeGeneratorRequest,
+        options: T_co,
+        minimum_edition: int,
+        maximum_edition: int,
+        name: str,
+        version: str,
+        escape_module_with_hash: bool,
+        map_imports: MapImports = (),
+    ) -> None:
+        self._options = options
+        self._name = name
+        self._version = version
+        self._parameter = req.parameter
+        self._generated_files: dict[str, File] = {}
+        self._escape_module_with_hash = escape_module_with_hash
+        self._map_imports = map_imports
+
+        file_to_generate = frozenset(req.file_to_generate)
+        source_by_name = {s.name: s for s in req.source_file_descriptors}
+        for file in req.proto_file:
+            if file.name not in file_to_generate:
+                continue
+            edition = _get_file_edition(source_by_name.get(file.name, file))
+            if edition < minimum_edition or edition > maximum_edition:
+                msg = f"{file.name} has edition {edition}, which is outside the supported range {Edition(minimum_edition)} to {Edition(maximum_edition)}"
+                raise ValueError(msg)
+
+        reg = FileDescriptorSet(
+            file=[source_by_name.get(f.name, f) for f in req.proto_file]
+        ).to_registry()
+        all_files: list[DescFile] = []
+        for f in req.proto_file:
+            desc = reg.file(f.name)
+            assert desc is not None, f"registry missing file {f.name}"  # noqa: S101
+            all_files.append(desc)
+        self._all_files = all_files
+        self._file_to_generate = file_to_generate
+        self._file_desc_to_generate = [
+            d for d in all_files if d.name in file_to_generate
+        ]
 
     @property
     def options(self) -> T_co:
         """Parsed plugin options."""
-        ...
+        return self._options
 
     @property
     def files_to_generate(self) -> Sequence[DescFile]:
         """Files we are asked to generate."""
-        ...
+        return self._file_desc_to_generate
 
     @property
     def all_files(self) -> Sequence[DescFile]:
         """All files including transitive dependencies."""
-        ...
+        return self._all_files
 
     @overload
     def generate_file(self, path: str, /) -> File: ...
@@ -85,69 +130,6 @@ class Schema(Protocol[T_co]):
         Returns:
             A new `File` for writing content into.
         """
-        ...
-
-
-class _Schema(Generic[T_co]):
-    def __init__(
-        self,
-        req: CodeGeneratorRequest,
-        options: T_co,
-        *,
-        minimum_edition: int,
-        maximum_edition: int,
-        name: str,
-        version: str,
-        escape_module_with_hash: bool,
-        map_imports: MapImports = (),
-    ) -> None:
-        self._options = options
-        self._name = name
-        self._version = version
-        self._parameter = req.parameter
-        self._generated_files: dict[str, _File] = {}
-        self._escape_module_with_hash = escape_module_with_hash
-        self._map_imports = map_imports
-
-        file_to_generate = frozenset(req.file_to_generate)
-        source_by_name = {s.name: s for s in req.source_file_descriptors}
-        for file in req.proto_file:
-            if file.name not in file_to_generate:
-                continue
-            edition = _get_file_edition(source_by_name.get(file.name, file))
-            if edition < minimum_edition or edition > maximum_edition:
-                msg = f"{file.name} has edition {edition}, which is outside the supported range {Edition(minimum_edition)} to {Edition(maximum_edition)}"
-                raise ValueError(msg)
-
-        reg = FileDescriptorSet(
-            file=[source_by_name.get(f.name, f) for f in req.proto_file]
-        ).to_registry()
-        all_files: list[DescFile] = []
-        for f in req.proto_file:
-            desc = reg.file(f.name)
-            assert desc is not None, f"registry missing file {f.name}"  # noqa: S101
-            all_files.append(desc)
-        self._all_files = all_files
-        self._file_to_generate = file_to_generate
-        self._file_desc_to_generate = [
-            d for d in all_files if d.name in file_to_generate
-        ]
-
-    @property
-    def options(self) -> T_co:
-        return self._options
-
-    @property
-    def files_to_generate(self) -> Sequence[DescFile]:
-        return self._file_desc_to_generate
-
-    @property
-    def all_files(self) -> Sequence[DescFile]:
-        return self._all_files
-
-    def generate_file(
-        self, path_or_desc: str | DescFile = "", suffix: str = ""
-    ) -> _File:
         if isinstance(path_or_desc, DescFile):
             # Module represents a Python import path base, which generation uses
             # primarily for resolving relative imports. Because suffix can point to
@@ -163,13 +145,13 @@ class _Schema(Generic[T_co]):
         else:
             path = path_or_desc
             module = _module_from_path(path_or_desc)
-        f = _File(
-            path,
-            module,
-            self._file_to_generate,
-            self._name,
-            self._version,
-            self._parameter,
+        f = File(
+            path=path,
+            module=module,
+            file_to_generate=self._file_to_generate,
+            plugin_name=self._name,
+            plugin_version=self._version,
+            parameter=self._parameter,
             escape_module_with_hash=self._escape_module_with_hash,
             map_imports=self._map_imports,
         )

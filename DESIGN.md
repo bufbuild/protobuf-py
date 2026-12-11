@@ -196,8 +196,7 @@ No stdin reading, no descriptor resolution, no response writing — the framewor
 Plugin authors define their option surface as a plain Python dataclass and the framework handles parsing — no manual argument processing.
 A callable escape hatch is available for custom parsing needs.
 
-`Schema` and `File` are `Protocol` types so that plugin code depends only on the interface, not the implementation.
-This means a plugin can be tested against stub implementations without importing the framework internals.
+Plugins are tested by generating code from real `.proto` files and testing the output, or by calling `run()` with a `CodeGeneratorRequest` on `stdin` and reading the `CodeGeneratorResponse` from `stdout`.
 
 ## Documentation
 
