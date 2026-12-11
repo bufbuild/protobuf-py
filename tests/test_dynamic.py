@@ -356,3 +356,30 @@ def test_create_file_registry_nested_import_order() -> None:
     c = reg.message("C")
     assert c is not None
     assert _field_message(c, "f_b") is reg.message("B")
+
+
+@pytest.mark.parametrize("built", [False, True], ids=["proto", "desc_file"])
+def test_create_file_registry_resolved_name_mismatch(built: bool) -> None:
+    b = _file_with_ref("b.proto")
+    b_resolved = (
+        FileDescriptorSet(file=[b]).to_registry().file("b.proto") if built else b
+    )
+    # Two importers of the same mismatched path, so a stale cycle-tracking
+    # entry from the first would surface as a false cycle on the second.
+    files = {
+        "x.proto": FileDescriptorProto(
+            name="x.proto", syntax="proto3", dependency=["./b.proto", "y.proto"]
+        ),
+        "y.proto": FileDescriptorProto(
+            name="y.proto", syntax="proto3", dependency=["./b.proto"]
+        ),
+    }
+
+    def resolve(path: str) -> protobuf.DescFile | FileDescriptorProto | None:
+        return b_resolved if path == "./b.proto" else files.get(path)
+
+    with pytest.raises(
+        ValueError,
+        match=r"resolving \./b\.proto, imported by x\.proto, returned file named b\.proto",
+    ):
+        create_file_registry(files["x.proto"], resolve)

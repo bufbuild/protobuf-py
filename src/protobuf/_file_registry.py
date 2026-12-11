@@ -143,6 +143,14 @@ def add_files(
                     case None:
                         msg = f"unable to resolve {path}, imported by {file.name}"
                         raise ValueError(msg)
+                    case _ if dep.name != path:
+                        # Registry lookups are by import path, so a mismatched
+                        # name would never be found once added.
+                        msg = (
+                            f"resolving {path}, imported by {file.name}, "
+                            f"returned file named {dep.name}"
+                        )
+                        raise ValueError(msg)
                     case DescFile():
                         reg.add(dep)
                     case _:
