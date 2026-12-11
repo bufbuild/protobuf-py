@@ -51,7 +51,7 @@ dev-required = [
   "buf-bin==1.76.0",
   "license-header==0.0.1",
   "poethepoet==0.49.0",
-  "protoc-runner==36.2",
+  "protoc-runner==37.0",
   "pyright==1.1.414",
   "pytest-cov==7.1.0",
   "ruff==0.17.6",
