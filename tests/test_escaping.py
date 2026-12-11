@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import ast
 import keyword
-import platform
 import sys
+import sysconfig
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -32,8 +32,9 @@ if TYPE_CHECKING:
 # protoc-runner uses upstream's protoc release binary on Windows x64, which is
 # built with MinGW and receives argv in the ANSI code page. On Windows ARM64,
 # protoc-runner builds protoc with clang-cl, where protoc converts the wide
-# command line to UTF-8.
-_UPSTREAM_WINDOWS_PROTOC = sys.platform == "win32" and platform.machine() != "ARM64"
+# command line to UTF-8. The installed wheel follows the interpreter's platform,
+# not the host CPU, so x64 Python on an ARM64 machine gets the x64 wheel.
+_UPSTREAM_WINDOWS_PROTOC = sysconfig.get_platform() == "win-amd64"
 _NON_ASCII_ARGV_REASON = (
     "upstream's MinGW-built protoc gets non-ASCII argv in the ANSI code page"
 )
