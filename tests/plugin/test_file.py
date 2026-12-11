@@ -251,6 +251,7 @@ def test_relative_overlapping_package(
             plugin_name="test",
             plugin_version="0.0.0",
             parameter="",
+            _internal_use_only=True,
         ),
     )
 
@@ -435,6 +436,7 @@ def test_type_checking_nested_raises() -> None:
         plugin_name="test",
         plugin_version="0.0.0",
         parameter="",
+        _internal_use_only=True,
     )
     with (
         g.type_checking(),
@@ -521,6 +523,7 @@ def test_before_imports_context_raises(outer: str, match: str) -> None:
         plugin_name="test",
         plugin_version="0.0.0",
         parameter="",
+        _internal_use_only=True,
     )
     with (
         getattr(g, outer)(),
@@ -538,6 +541,7 @@ def test_before_imports_type_only_raises() -> None:
         plugin_name="test",
         plugin_version="0.0.0",
         parameter="",
+        _internal_use_only=True,
     )
     with (
         g.before_imports(),
@@ -832,6 +836,7 @@ class TestDescriptorImports:
                 plugin_name="test",
                 plugin_version="0.0.0",
                 parameter="",
+                _internal_use_only=True,
             ),
         )
 
@@ -901,6 +906,7 @@ class TestDescriptorImports:
                 plugin_name="test",
                 plugin_version="0.0.0",
                 parameter="",
+                _internal_use_only=True,
             ),
         )
 
@@ -935,6 +941,7 @@ class TestDescriptorImports:
                 plugin_name="test",
                 plugin_version="0.0.0",
                 parameter="",
+                _internal_use_only=True,
             ),
         )
 
@@ -976,6 +983,7 @@ class TestDescriptorImports:
                 plugin_name="test",
                 plugin_version="0.0.0",
                 parameter="",
+                _internal_use_only=True,
             ),
         )
 
@@ -1010,6 +1018,7 @@ class TestDescriptorImports:
                 plugin_name="test-plugin",
                 plugin_version="1.2.3",
                 parameter="target=pypy",
+                _internal_use_only=True,
             ),
         )
 
@@ -1063,6 +1072,7 @@ def _file(path: str = "test_pb.py", module: Module | None = None) -> File:
         plugin_name="test",
         plugin_version="0.0.0",
         parameter="",
+        _internal_use_only=True,
     )
 
 

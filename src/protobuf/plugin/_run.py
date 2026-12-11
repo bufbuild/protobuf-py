@@ -170,6 +170,7 @@ def run(
             version=version,
             escape_module_with_hash=fw_opts.escape_module_with_hash,
             map_imports=compile_map_imports(fw_opts.map_imports),
+            _internal_use_only=True,
         )
 
         generate(schema)

@@ -13,7 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Generic, TypeVar, final, overload
+from typing import TYPE_CHECKING, Generic, Literal, TypeVar, final, overload
 
 from protobuf import DescFile
 from protobuf._file_registry import _get_file_edition
@@ -40,6 +40,7 @@ class Schema(Generic[T_co]):
     def __init__(
         self,
         *,
+        _internal_use_only: Literal[True],
         req: CodeGeneratorRequest,
         options: T_co,
         minimum_edition: int,
@@ -154,6 +155,7 @@ class Schema(Generic[T_co]):
             parameter=self._parameter,
             escape_module_with_hash=self._escape_module_with_hash,
             map_imports=self._map_imports,
+            _internal_use_only=True,
         )
         self._generated_files[path] = f
         return f

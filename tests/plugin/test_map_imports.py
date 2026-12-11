@@ -294,4 +294,5 @@ def _file(desc: DescFile, mappings: dict[str, str]) -> File:
         plugin_version="0.0.0",
         parameter="",
         map_imports=compile_map_imports(mappings),
+        _internal_use_only=True,
     )

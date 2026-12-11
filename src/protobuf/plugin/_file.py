@@ -17,7 +17,7 @@ import pkgutil
 import sys
 from collections import defaultdict
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, assert_never, final
+from typing import TYPE_CHECKING, Literal, assert_never, final
 
 import protobuf.wkt.google.protobuf
 import protobuf.wkt.google.protobuf.compiler
@@ -75,6 +75,7 @@ class File:
     def __init__(
         self,
         *,
+        _internal_use_only: Literal[True],
         path: str,
         module: Module,
         file_to_generate: frozenset[str],
