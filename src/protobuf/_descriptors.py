@@ -877,21 +877,3 @@ def _create_extension(desc: DescExtension) -> Extension[Message, object]:
     ext = Extension[Message, object]()
     ext._desc = desc
     return ext
-
-
-@final
-@dataclass(repr=False, eq=False, frozen=True, slots=True)
-class DescUnknownField:
-    """Description of an unknown field in a protobuf message.
-
-    When a [Message][] is parsed from data with fields not present in the message definition,
-    those fields are stored as unknown fields. This class can be initialized and passed to
-    container methods to access structured data in unknown fields.
-
-    Attributes:
-        number: The field number of the unknown field.
-        value: Description of the value of the unknown field.
-    """
-
-    number: int
-    value: DescFieldValue

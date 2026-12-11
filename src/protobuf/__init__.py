@@ -34,7 +34,6 @@ from ._descriptors import (
     DescMethod,
     DescOneof,
     DescService,
-    DescUnknownField,
     FieldPresence,
     ScalarType,
 )
@@ -48,6 +47,7 @@ from ._oneof import Oneof
 from ._registry import Registry
 from ._supported_editions import maximum_supported_edition, minimum_supported_edition
 from ._to_json import message_to_json_value
+from ._unknown import UnknownField
 from ._version import __version__
 
 __all__ = [
@@ -68,7 +68,6 @@ __all__ = [
     "DescMethod",
     "DescOneof",
     "DescService",
-    "DescUnknownField",
     "Enum",
     "Extension",
     "FieldPresence",
@@ -76,6 +75,7 @@ __all__ = [
     "Oneof",
     "Registry",
     "ScalarType",
+    "UnknownField",
     "__version__",
     "enum_is_unknown",
     "maximum_supported_edition",
