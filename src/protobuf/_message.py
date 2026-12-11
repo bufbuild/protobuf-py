@@ -297,6 +297,10 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         object_setattr(self, name, value)
         return None
 
+    def __delattr__(self, name: str, /) -> None:
+        msg = f"cannot delete attribute '{name}'"
+        raise AttributeError(msg)
+
     def has_field(self, key: FieldNamesT, /) -> bool:
         """Check if a field is set by its proto name (e.g., `msg.has_field("field_name")`).
 

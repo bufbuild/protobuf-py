@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -624,6 +625,51 @@ def test_any_from_json_error(
 ) -> None:
     with pytest.raises(error_type, match=match):
         AnyMsg.from_json(json_str, registry=Registry(Scalars))
+
+
+@pytest.mark.parametrize(
+    ("json_str", "read"),
+    [
+        pytest.param(
+            '{"@type": "type.googleapis.com/google.protobuf.DoubleValue", "value": -0}',
+            lambda m: m.unpack(DoubleValue).value,
+            id="DoubleValue",
+        ),
+        pytest.param(
+            '{"@type": "type.googleapis.com/google.protobuf.Value", "value": -0}',
+            lambda m: m.unpack(Value).kind.value,
+            id="Value",
+        ),
+        pytest.param(
+            '{"@type": "type.googleapis.com/google.protobuf.Struct", "value": {"a": -0}}',
+            lambda m: m.unpack(Struct).fields["a"].kind.value,
+            id="Struct",
+        ),
+        pytest.param(
+            '{"doubleField": -0, "@type": "type.googleapis.com/Scalars"}',
+            lambda m: m.unpack(Scalars).double_field,
+            id="message",
+        ),
+    ],
+)
+def test_any_from_json_negative_zero(
+    json_str: str, read: Callable[[AnyMsg], float]
+) -> None:
+    registry = Registry(DoubleValue, Value, Struct, Scalars)
+    value = read(AnyMsg.from_json(json_str, registry=registry))
+    assert value == 0
+    assert math.copysign(1, value) == -1
+
+
+def test_any_from_json_negative_zero_int() -> None:
+    any_msg = AnyMsg.from_json(
+        '{"@type": "type.googleapis.com/Scalars", "int32Field": -0}',
+        registry=Registry(Scalars),
+    )
+    msg = any_msg.unpack(Scalars)
+    assert msg is not None
+    assert msg.int32_field == 0
+    assert type(msg.int32_field) is int
 
 
 def _test_roundtrip(message: Message, expected: Any) -> None:

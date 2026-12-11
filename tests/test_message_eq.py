@@ -20,7 +20,7 @@ import pytest
 
 from protobuf import Message, Oneof
 from tests.gen.lists_pb import Lists
-from tests.gen.messages_pb import MixedFields
+from tests.gen.messages_pb import ImplicitFields, MixedFields
 from tests.gen.scalars_pb import Scalars
 
 
@@ -75,6 +75,10 @@ def test_equal(a: Message, b: Message) -> None:
         ),
         (MixedFields(), MixedFields(message_field=MixedFields.Bar())),
         (MixedFields(field_with_default=42), MixedFields()),
+        # An implicit -0.0 is set, unlike 0.0.
+        (ImplicitFields(double_field=-0.0), ImplicitFields()),
+        (ImplicitFields(float_field=-0.0), ImplicitFields(float_field=0.0)),
+        (ImplicitFields(double_field=-0.0), ImplicitFields(double_field=0)),
         (
             MixedFields(explicit_enum_field=MixedFields.E.ONE),
             MixedFields(explicit_enum_field=MixedFields.E.TWO),
