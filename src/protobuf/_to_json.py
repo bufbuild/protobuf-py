@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 from base64 import b64encode
 from dataclasses import dataclass
@@ -214,13 +215,45 @@ def _message_to_json_value(message: Message, opts: ToJsonOptions) -> JsonValue:
 # https://github.com/pypy/pypy/issues/5547
 _ENSURE_ASCII = sys.implementation.name == "pypy"
 
+_SURROGATE = re.compile("[\ud800-\udfff]")
+# How json.dumps writes a surrogate with ensure_ascii.
+_SURROGATE_ESCAPE = re.compile(r"\\ud[89a-f][0-9a-f]{2}")
+
 
 def to_json(message: Message, opts: ToJsonOptions) -> str:
-    return json.dumps(
-        _message_to_json_value(message, opts),
-        separators=(",", ":"),
-        ensure_ascii=_ENSURE_ASCII,
-    )
+    value = _message_to_json_value(message, opts)
+    result = json.dumps(value, separators=(",", ":"), ensure_ascii=_ENSURE_ASCII)
+    # A lone surrogate can't be encoded as UTF-8, so the output wouldn't be
+    # valid JSON text. Raise like str.encode does, as the native extension
+    # does. Scanning the output is fast, so only walk the value when it has
+    # a surrogate.
+    if (
+        _SURROGATE_ESCAPE.search(result)
+        if _ENSURE_ASCII
+        else not result.isascii() and _SURROGATE.search(result)
+    ) and (string := _find_surrogate(value)) is not None:
+        string.encode()
+    return result
+
+
+def _find_surrogate(value: JsonValue) -> str | None:
+    """Return the first string in the value containing a lone surrogate."""
+    match value:
+        case str():
+            return value if _SURROGATE.search(value) else None
+        case list():
+            for item in value:
+                if (found := _find_surrogate(item)) is not None:
+                    return found
+        case dict():
+            for key, item in value.items():
+                if (found := _find_surrogate(key)) is not None:
+                    return found
+                if (found := _find_surrogate(item)) is not None:
+                    return found
+        case _:
+            pass
+    return None
 
 
 def message_to_json_value(

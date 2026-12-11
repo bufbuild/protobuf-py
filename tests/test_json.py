@@ -542,6 +542,25 @@ def test_from_json_unpaired_surrogate(data: str, ignore_unknown_fields: bool) ->
         Scalars.from_json(data.encode(), ignore_unknown_fields=ignore_unknown_fields)
 
 
+@pytest.mark.parametrize(
+    "message",
+    [
+        pytest.param(Scalars(string_field="\ud800"), id="high"),
+        pytest.param(Scalars(string_field="a\udc00"), id="low"),
+        pytest.param(Lists(string_list=["ok", "\ud800"]), id="list"),
+        pytest.param(Maps(string_to_string={"\ud800": "v"}), id="map key"),
+    ],
+)
+def test_to_json_unpaired_surrogate(message: Message) -> None:
+    with pytest.raises(UnicodeEncodeError, match="surrogates not allowed"):
+        message.to_json()
+
+
+def test_to_json_paired_surrogates() -> None:
+    msg = Scalars(string_field="\U0001f600")
+    assert Scalars.from_json(msg.to_json()) == msg
+
+
 def test_from_json_paired_surrogates() -> None:
     msg = Scalars.from_json(b'{"stringField": "\\ud83d\\ude00"}')
     assert msg.string_field == "\U0001f600"

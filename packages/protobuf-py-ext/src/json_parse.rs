@@ -843,7 +843,7 @@ pub(crate) fn read_json_value<'py, R: JsonSource<'py>>(src: &mut R) -> PyResult<
             Ok(py.None().into_bound(py))
         }
         JsonKind::Bool => Ok(PyBool::new(py, src.next_bool()?).to_owned().into_any()),
-        JsonKind::Number => src.next_number(),
+        JsonKind::Number => src.next_number_tree(),
         JsonKind::String => Ok(src.next_py_str()?.into_any()),
         JsonKind::Array => {
             let list = PyList::empty(py);

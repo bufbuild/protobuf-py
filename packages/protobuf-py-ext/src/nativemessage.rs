@@ -1,6 +1,6 @@
 use pyo3::{
     Bound, IntoPyObject as _, IntoPyObjectExt as _, Py, PyAny, PyErr, PyResult, Python,
-    exceptions::{PyTypeError, PyUnicodeDecodeError},
+    exceptions::{PyAttributeError, PyTypeError, PyUnicodeDecodeError},
     pyclass, pyfunction, pymethods,
     sync::PyOnceLock,
     types::{
@@ -249,6 +249,13 @@ impl NativeMessage {
         Ok(())
     }
 
+    #[expect(clippy::unused_self, reason = "Python method")]
+    fn __delattr__(&self, name: &Bound<'_, PyString>) -> PyResult<()> {
+        Err(PyAttributeError::new_err(format!(
+            "cannot delete attribute '{name}'"
+        )))
+    }
+
     fn __copy__<'py>(
         slf: &Bound<'py, Self>,
         py: Python<'py>,
@@ -335,6 +342,15 @@ impl NativeMessage {
             let slf_value = member.attr.get(py, slf)?;
             let other_value = member.attr.get(py, other)?;
             if !slf_value.is(&other_value) && !slf_value.eq(&other_value)? {
+                return Ok(false);
+            }
+            // An implicit-presence float set to -0.0 is set, unlike 0.0, though
+            // the two values compare equal.
+            if member.field_number.is_none()
+                && (slf_value.is_instance_of::<PyFloat>()
+                    || other_value.is_instance_of::<PyFloat>())
+                && scalar_is_zero_value(&slf_value)? != scalar_is_zero_value(&other_value)?
+            {
                 return Ok(false);
             }
         }

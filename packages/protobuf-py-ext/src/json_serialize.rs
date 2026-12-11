@@ -450,7 +450,7 @@ fn require_int(value: &Bound<'_, PyAny>) -> PyResult<()> {
     Ok(())
 }
 
-fn require_float(value: &Bound<'_, PyAny>) -> PyResult<f64> {
+pub(crate) fn require_float(value: &Bound<'_, PyAny>) -> PyResult<f64> {
     if value.is_instance_of::<PyBool>() {
         return Err(type_got("expected float", value));
     }
