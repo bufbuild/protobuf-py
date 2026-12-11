@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from protobuf._file_registry import add_file
+from protobuf._file_registry import add_files
 from protobuf._registry import Registry
 
 if TYPE_CHECKING:
@@ -31,6 +31,6 @@ class FileDescriptorSetMixin:
     def to_registry(self) -> Registry:
         """Converts the file descriptors in this set into a [Registry][protobuf.Registry]."""
         registry = Registry()
-        for file in self.file:
-            add_file(registry, file, stubs={})
+        files = {file.name: file for file in self.file}
+        add_files(registry, files.values(), files.get, stubs={})
         return registry
