@@ -70,7 +70,8 @@ class Schema(Protocol[T_co]):
 
         `generate_file(desc, suffix)`
             Create a file with a path derived from the descriptor:
-            `<proto path without .proto><suffix>.py`.
+            `<proto path without .proto><suffix>`, with path components
+            sanitized into valid module names.
 
         Args:
             path_or_desc: Either a string path (e.g.

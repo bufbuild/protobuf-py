@@ -43,6 +43,11 @@ if TYPE_CHECKING:
 
 @final
 class ScalarType(IntEnum):
+    """The type of a scalar field.
+
+    Values match `google.protobuf.FieldDescriptorProto.Type`.
+    """
+
     # 0 is reserved for errors.
     # Order is weird for historical reasons.
     DOUBLE = 1

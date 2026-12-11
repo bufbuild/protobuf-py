@@ -13,7 +13,7 @@ syntax = "proto2";
 import "google/protobuf/descriptor.proto";
 
 extend google.protobuf.FieldOptions {
-  string custom_option = 50000;
+  optional string custom_option = 50000;
 }
 ```
 

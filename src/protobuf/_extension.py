@@ -34,9 +34,6 @@ class Extension(Generic[M, E]):
     This is meant for the generated code. For dynamic extensions use
     [`DescExtension.type`][protobuf.DescExtension.type].
 
-    Attributes:
-        desc: The extension descriptor.
-
     Examples:
         ```python
         # Given a protobuf extension definition:
