@@ -233,7 +233,12 @@ def _resolve_type_name(type_info: _MessageTypeInfo) -> str:
     match type_info:
         case DescMessage():
             return type_info.type_name
-        case Message() | type():
+        case Message():
+            return type_info.desc().type_name
+        case type() if issubclass(type_info, Message):
             return type_info.desc().type_name
         case str():
             return type_info
+        case _:
+            msg = "type_info must be a DescMessage, str, Message, or Message class"
+            raise TypeError(msg)
