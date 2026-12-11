@@ -115,7 +115,6 @@ class Ident:
         /,
         *,
         type_only: bool = False,
-        escape_module_with_hash: bool = False,
     ) -> Ident:
         """Derive an importable identifier from a descriptor.
 
@@ -127,36 +126,11 @@ class Ident:
             desc: A file, message, enum, or extension descriptor.
             type_only: If true, the import is only emitted inside an
                 `if TYPE_CHECKING:` block.
-            escape_module_with_hash: If true, the module name is escaped with a hash suffix to avoid
-                potential collisions with other artifacts.
 
         Returns:
             An `Ident` linked to the derived module.
         """
-        if isinstance(desc, DescFile):
-            module = Module.for_desc(
-                desc, "_pb", escape_with_hash=escape_module_with_hash
-            )
-            parent, _, module_name = module.path.rpartition(".")
-            if not parent:
-                parent = "."
-            return cls(module_name, Module(parent), type_only, _desc=desc)
-        module = Module.for_desc(
-            desc.file, "_pb", escape_with_hash=escape_module_with_hash
-        )
-        identifier = (
-            desc.type_name
-            if desc.file.proto.package == ""
-            else desc.type_name.removeprefix(f"{desc.file.proto.package}.")
-        )
-        match desc:
-            case DescEnum() | DescMessage():
-                identifier = desc._local_qualname
-            case DescExtension():
-                identifier = escape_extension_name(desc.name)
-                if desc.parent:
-                    identifier = f"{desc.parent._local_qualname}.{identifier}"
-        return cls(identifier, module, type_only, _desc=desc)
+        return _ident_for_desc(desc, type_only=type_only, escape_module_with_hash=False)
 
     name: str
     module: Module
@@ -165,3 +139,36 @@ class Ident:
     _desc: DescEnum | DescMessage | DescExtension | DescFile | None = field(
         default=None, repr=False, hash=False, compare=False, kw_only=True
     )
+
+
+def _ident_for_desc(
+    desc: DescEnum | DescMessage | DescExtension | DescFile,
+    *,
+    type_only: bool,
+    escape_module_with_hash: bool,
+) -> Ident:
+    """Derive an importable identifier from a descriptor.
+
+    `File` calls this with the plugin's `escape_module_with_hash` option
+    when it prints a descriptor or an `Ident` derived from one.
+    """
+    if isinstance(desc, DescFile):
+        module = Module.for_desc(desc, "_pb", escape_with_hash=escape_module_with_hash)
+        parent, _, module_name = module.path.rpartition(".")
+        if not parent:
+            parent = "."
+        return Ident(module_name, Module(parent), type_only, _desc=desc)
+    module = Module.for_desc(desc.file, "_pb", escape_with_hash=escape_module_with_hash)
+    identifier = (
+        desc.type_name
+        if desc.file.proto.package == ""
+        else desc.type_name.removeprefix(f"{desc.file.proto.package}.")
+    )
+    match desc:
+        case DescEnum() | DescMessage():
+            identifier = desc._local_qualname
+        case DescExtension():
+            identifier = escape_extension_name(desc.name)
+            if desc.parent:
+                identifier = f"{desc.parent._local_qualname}.{identifier}"
+    return Ident(identifier, module, type_only, _desc=desc)

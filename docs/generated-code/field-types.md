@@ -122,7 +122,6 @@ r = Response(result=Oneof(field="value", value="ok"))
 r.result  # Oneof(field="value", value="ok")
 ```
 
-Setting any field in a oneof automatically clears the others.
 `Oneof` works naturally with Python's `match` statement for type-safe dispatch:
 
 ```python

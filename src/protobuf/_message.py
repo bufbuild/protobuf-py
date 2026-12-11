@@ -169,8 +169,11 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
                 If `True`, use the Protobuf field name instead.
 
         Raises:
-            ValueError: If a google.protobuf.Any field cannot be resolved
-                through the registry.
+            ValueError: If a required field is not set, or a
+                google.protobuf.Any field cannot be resolved through the
+                registry.
+            RecursionError: If messages are nested more than 100 levels
+                deep, including when a message contains itself.
         """
         from ._validate import validate  # noqa: PLC0415
 
