@@ -19,14 +19,12 @@ from protobuf import Enum, Message
 from protobuf._codegen import deprecated, file_desc
 
 if TYPE_CHECKING:
-    from typing import overload
-
     from protobuf import DescFile
 
 
 _deprecated = deprecated
 if TYPE_CHECKING:
-    _overload = overload
+    from typing import overload as _overload
     _property = property
 
 _FileDescriptorSetFields: TypeAlias = Literal["file"]

@@ -34,8 +34,6 @@ from protobuf._codegen import deprecated, file_desc
 from . import source_context_pb, type_pb
 
 if TYPE_CHECKING:
-    from typing import overload
-
     from protobuf import DescFile
 
     from .source_context_pb import SourceContext
@@ -44,7 +42,8 @@ if TYPE_CHECKING:
 
 _deprecated = deprecated
 if TYPE_CHECKING:
-    _overload = overload
+    from typing import overload as _overload
+
     _property = property
 
 _ApiFields: TypeAlias = Literal[
