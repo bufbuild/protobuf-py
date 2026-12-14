@@ -37,7 +37,7 @@ wheels = [
 
 [[package]]
 name = "protoc-runner"
-version = "36.2"
+version = "37.0"
 source = { editable = "." }
 
 [package.dev-dependencies]

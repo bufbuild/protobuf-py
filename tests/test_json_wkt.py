@@ -417,6 +417,10 @@ def test_timestamp_to_json_error(seconds: int, nanos: int, match: str) -> None:
         ('"2025-01-01T00:00:-0Z"', ValueError, "invalid RFC 3339"),
         ('"2025-01-01T00:00:00--0:00"', ValueError, "invalid RFC 3339"),
         ('"2025-01-01T00:00:00+00:-0"', ValueError, "invalid RFC 3339"),
+        ('"1969-03-31T16:00:00-08:80"', ValueError, "invalid RFC 3339"),
+        ('"2025-01-01T00:00:00+08:60"', ValueError, "invalid RFC 3339"),
+        ('"2025-01-01T00:00:00+24:00"', ValueError, "invalid RFC 3339"),
+        ('"2025-01-01T24:00:00Z"', ValueError, "invalid RFC 3339"),
         (
             '"9999-12-31T23:59:59-01:00"',
             ValueError,

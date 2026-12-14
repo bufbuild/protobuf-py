@@ -13,7 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -21,6 +21,8 @@ from protobuf._descriptors import DescFile
 from protobuf._registry import Registry
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from ._protoc import Protoc
 
 
@@ -105,6 +107,29 @@ def test_extension_without_message(file: DescFile) -> None:
     assert reg.extension_for(file.messages[0], 100) is file.extensions[0]
     assert reg.extensions_for("P.M") == [file.extensions[0]]
     assert reg.extensions_for(file.messages[0]) == [file.extensions[0]]
+    assert reg.extension_for(file.messages[0].type, 100) is file.extensions[0]
+    assert reg.extensions_for(file.messages[0].type) == [file.extensions[0]]
+    assert reg.extension_for(file.messages[0].type(), 100) is file.extensions[0]
+    assert reg.extensions_for(file.messages[0].type()) == [file.extensions[0]]
+
+
+@pytest.mark.parametrize(
+    "type_info",
+    [
+        pytest.param(lambda file: file.enums[0].type, id="enum class"),
+        pytest.param(lambda _: int, id="other class"),
+        pytest.param(lambda _: 1, id="int"),
+    ],
+)
+def test_extension_for_invalid_type(
+    file: DescFile, type_info: Callable[[DescFile], Any]
+) -> None:
+    reg = Registry(file)
+    match = "type_info must be a DescMessage, str, Message, or Message class"
+    with pytest.raises(TypeError, match=match):
+        reg.extension_for(type_info(file), 100)
+    with pytest.raises(TypeError, match=match):
+        reg.extensions_for(type_info(file))
 
 
 def test_multiple(protoc: Protoc, file: DescFile) -> None:

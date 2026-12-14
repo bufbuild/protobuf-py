@@ -646,7 +646,7 @@ def _parse_int(desc: DescField | DescExtension, json: JsonValue) -> int:
     if isinstance(json, float):
         f = json
     elif isinstance(json, str):
-        if not json or json.strip() != json:
+        if not json or not json.isascii() or json.strip() != json:
             raise _field_error(
                 desc, f"invalid integer value: {format_json_value(json)}"
             )
@@ -681,7 +681,7 @@ def _parse_float(desc: DescField | DescExtension, json: JsonValue) -> float:
     elif isinstance(json, str):
         if json in ("Infinity", "-Infinity", "NaN"):
             return float(json)
-        if not json or json.strip() != json:
+        if not json or not json.isascii() or json.strip() != json:
             raise _field_error(
                 desc, f"invalid float/double value: {format_json_value(json)}"
             )

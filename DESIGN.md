@@ -11,7 +11,8 @@ This is not a subset — the goal is a complete implementation that can replace 
 The runtime passes the protobuf conformance test suite for both binary and JSON encodings.
 
 **Pure Python core, zero third-party dependencies.**
-There are no required C extensions and no third-party runtime dependencies — install it and use it. A native extension
+There are no required C extensions and no third-party runtime dependencies — install it and use it. The one runtime
+dependency, `typing_extensions`, is a backport of CPython's `typing` module and isn't counted as third-party. A native extension
 is published for major platforms and used transparently, no Rust compiler needed. The native extension only accelerates
 functions, it does not replace the data model, which uses standard Python classes / attributes.
 
@@ -167,7 +168,8 @@ The old one keeps working and is removed only in a major release.
 
 **Breaking previously generated code is a breaking change, even if every other test passes.**
 
-For every release in the major version whose generator output changed, its generated code must be kept as a test fixture and smoke-tested: import, construct, serialize, reflect.
+CI regenerates test fixtures with the first release of every minor version the runtime supports, from the minimum codegen version
+through the runtime's own, and runs lints and tests to verify they still work. Any tests that require newer codegen features are explicitly skipped.
 
 ## Plugin Framework
 

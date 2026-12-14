@@ -82,7 +82,7 @@ extend google.protobuf.EnumValueOptions { optional pb.enumvalue.JsonEnumValueOpt
 
 
 _DESC = file_desc(
-    b'\n,google/protobuf/json_enumvalue_options.proto\x12\x0cpb.enumvalue\x1a google/protobuf/descriptor.proto"0\n\x14JsonEnumValueOptions\x12\x16\n\x06string\x18\x01 \x01(\tR\x06stringX\x01:b\n\x04json\x18\xe6\x07 \x01(\x0b2".pb.enumvalue.JsonEnumValueOptions\x12!.google.protobuf.EnumValueOptionsR\x04jsonB\x06\xb2\x01\x03\x08\xea\x07B\x1a\n\x18com.google.protobuf.utilb\x08editionsp\xe9\x07',
+    b'\n,google/protobuf/json_enumvalue_options.proto\x12\x0cpb.enumvalue\x1a google/protobuf/descriptor.proto"0\n\x14JsonEnumValueOptions\x12\x16\n\x06string\x18\x01 \x01(\tR\x06stringX\x01:b\n\x04json\x18\xe6\x07 \x01(\x0b2".pb.enumvalue.JsonEnumValueOptions\x12!.google.protobuf.EnumValueOptionsR\x04jsonB\x06\xb2\x01\x03\x08\xea\x07BJ\n\x18com.google.protobuf.utilZ.google.golang.org/protobuf/types/jsonoptionspbb\x08editionsp\xe9\x07',
     [descriptor_pb.desc()],
     {"JsonEnumValueOptions": JsonEnumValueOptions, "json": ext_json},
 )

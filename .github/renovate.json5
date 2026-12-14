@@ -30,6 +30,16 @@
       "groupName": "protoc"
     },
     {
+      matchManagers: ["custom.regex"],
+      matchPackageNames: ["protocolbuffers/protobuf"],
+      groupName: "protoc-runner dependencies",
+    },
+    {
+      matchManagers: ["bazel-module", "bazelisk"],
+      matchFileNames: ["packages/protoc-runner/bazel/**"],
+      groupName: "protoc-runner dependencies",
+    },
+    {
       matchCategories: ["rust"],
       groupName: "Rust dependencies",
       rangeStrategy: "bump",

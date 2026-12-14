@@ -1,0 +1,28 @@
+# protobuf is overridden with a local path and toolchains vary by host, so a
+# lockfile would not be reproducible.
+common --lockfile_mode=off
+common --enable_platform_specific_config
+
+build:linux --cxxopt=-std=c++17 --host_cxxopt=-std=c++17
+# Statically link like the official protoc release binaries.
+build:linux --features=fully_static_link
+
+build:macos --cxxopt=-std=c++17 --host_cxxopt=-std=c++17
+# Use the command line tools instead of requiring Xcode.
+build:macos --repo_env=BAZEL_NO_APPLE_CPP_TOOLCHAIN=1
+build:macos --macos_minimum_os=12.0
+
+# Matches protobuf's own .bazelrc, which only applies when it is the root module.
+build:windows --cxxopt=/std:c++17 --host_cxxopt=/std:c++17
+build:windows --extra_toolchains=@local_config_cc//:cc-toolchain-x64_windows-clang-cl
+build:windows --extra_toolchains=@local_config_cc//:cc-toolchain-arm64_windows-clang-cl
+build:windows --extra_execution_platforms=//:windows_clang_cl --host_platform=//:windows_clang_cl
+# fully_static_link has no effect with clang-cl, so statically link the MSVC
+# runtime to not require the Visual C++ Redistributable.
+build:windows --features=static_link_msvcrt
+# clang-cl crashes on the alignment directive in upb's arm64 assembly
+# (llvm/llvm-project#47432). upb skips it when __SEH__ is defined, which clang
+# only does for MinGW. Remove once protobuf is v38 or later, which also skips it
+# for _WIN32 (protocolbuffers/protobuf@849e1cbf91).
+build:windows --per_file_copt=upb/wire/internal/encoder\.c@-D__SEH__
+build:windows --host_per_file_copt=upb/wire/internal/encoder\.c@-D__SEH__

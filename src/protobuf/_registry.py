@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from ._enum import Enum
 
 _Types = DescMessage | DescEnum | DescExtension | DescService
-_MessageTypeInfo = DescMessage | str | Message
+_MessageTypeInfo = DescMessage | str | Message | type[Message]
 _T = TypeVar("_T", bound=_Types)
 
 
@@ -181,8 +181,8 @@ class Registry:
         """Look up all extensions for a given message type.
 
         Args:
-            type_info: The extended message, either as a
-                DescMessage, its fully qualified name, or a Message instance.
+            type_info: The extended message, either as a DescMessage, its
+                fully qualified name, a Message class, or a Message instance.
 
         Returns:
             A list of extension descriptors for the given message type.
@@ -196,8 +196,8 @@ class Registry:
         """Look up an extension by the message it extends and field number.
 
         Args:
-            type_info: The extended message, either as a
-                DescMessage or its fully qualified name.
+            type_info: The extended message, either as a DescMessage, its
+                fully qualified name, a Message class, or a Message instance.
             number: The extension field number.
 
         Returns:
@@ -235,5 +235,10 @@ def _resolve_type_name(type_info: _MessageTypeInfo) -> str:
             return type_info.type_name
         case Message():
             return type_info.desc().type_name
+        case type() if issubclass(type_info, Message):
+            return type_info.desc().type_name
         case str():
             return type_info
+        case _:
+            msg = "type_info must be a DescMessage, str, Message, or Message class"
+            raise TypeError(msg)
