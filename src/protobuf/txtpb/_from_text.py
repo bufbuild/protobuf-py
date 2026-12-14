@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum as _StdEnum
-from typing import TYPE_CHECKING, Any, assert_never
+from typing import TYPE_CHECKING, Any, TypeVar, assert_never
 
 from protobuf._descriptors import (
     DescEnum,
@@ -44,6 +44,40 @@ if TYPE_CHECKING:
     from protobuf._enum import Enum as ProtoEnum
     from protobuf._message import Message
     from protobuf._registry import Registry
+
+T = TypeVar("T", bound="Message")
+
+
+def message_from_text(
+    message_type: type[T],
+    text: str | bytes | bytearray,
+    *,
+    registry: Registry | None = None,
+    ignore_unknown_fields: bool = False,
+) -> T:
+    """Create a new message by parsing the protobuf text format.
+
+    To merge into an existing message, use [`merge_from_text`][].
+
+    Args:
+        message_type: The type of message to create.
+        text: The text data to parse.
+        registry: Required to read `google.protobuf.Any` in its expanded
+            `[type.url] {...}` form, and extension fields, from text
+            format.
+        ignore_unknown_fields: If `True`, unknown fields are silently
+            skipped instead of raising an error.
+
+    Raises:
+        ValueError: If the text cannot be parsed into the message. This
+            includes encountering an unknown field, unless
+            ignore_unknown_fields is set.
+    """
+    message = message_type()
+    merge_from_text(
+        message, text, registry=registry, ignore_unknown_fields=ignore_unknown_fields
+    )
+    return message
 
 
 def merge_from_text(

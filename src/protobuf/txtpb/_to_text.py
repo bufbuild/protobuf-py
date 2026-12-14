@@ -51,6 +51,34 @@ class ToTextOptions:
 _INDENT = "  "
 
 
+def message_to_text(
+    message: Message,
+    /,
+    *,
+    registry: Registry | None = None,
+    print_unknown_fields: bool = False,
+) -> str:
+    """Serialize a message to the protobuf text format.
+
+    Unlike standard serialization, unset required fields will not raise an error.
+
+    Args:
+        message: The message to serialize.
+        registry: A registry for resolving google.protobuf.Any messages
+            and extensions. Without it, an Any is written as its raw
+            `type_url`/`value` fields and extensions are omitted.
+        print_unknown_fields: If `True`, unknown fields are printed by
+            field number.
+
+    Returns:
+        The message in protobuf text format.
+    """
+    return to_text(
+        message,
+        ToTextOptions(print_unknown_fields=print_unknown_fields, registry=registry),
+    )
+
+
 class _TextWriter:
     """A writer for the protobuf text format.
 
