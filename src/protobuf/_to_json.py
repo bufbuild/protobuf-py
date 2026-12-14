@@ -243,7 +243,10 @@ def message_to_json_value(
     Examples:
         ```python
         user = User(
-            name="Alice", created_at=Timestamp.from_datetime(datetime(2024, 1, 1))
+            name="Alice",
+            created_at=Timestamp.from_datetime(
+                datetime(2024, 1, 1, tzinfo=timezone.utc)
+            ),
         )
         # For example, a request to a task runner
         request = {"task": "save_user", "user": message_to_json_value(user)}
@@ -252,6 +255,29 @@ def message_to_json_value(
             == '{"task": "save_user", "user": {"name": "Alice", "createdAt": "2024-01-01T00:00:00Z"}}'
         )
         ```
+
+    Args:
+        message: The message to convert.
+        registry: A registry for resolving google.protobuf.Any messages
+            and extensions.
+        always_emit_implicit: By default, fields with implicit presence
+            are omitted when set to their zero value (e.g. an empty
+            list, a proto3 int32 field with value 0). If `True`, include
+            these fields in the output.
+        print_enums_as_ints: By default, the enum value name as defined
+            in Protobuf is used. If `True`, use the numeric value instead.
+        use_proto_field_name: By default, field names use the
+            json_name field option, which defaults to lowerCamelCase.
+            If `True`, use the Protobuf field name instead.
+
+    Returns:
+        A value that can be passed to `json.dumps`.
+
+    Raises:
+        ValueError: If a required field is not set, or a
+            google.protobuf.Any field cannot be resolved through the registry.
+        RecursionError: If messages are nested more than 100 levels
+            deep, including when a message contains itself.
     """
     return message._to_json_value(
         registry=registry,

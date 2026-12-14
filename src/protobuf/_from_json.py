@@ -209,7 +209,7 @@ def merge_from_json(
             JSON format.
 
     Raises:
-        json.JSONDecodeError: If json_source is not valid JSON.
+        json.JSONDecodeError: If `json` is not valid JSON.
         ValueError: If the JSON cannot be parsed as the Protobuf message.
     """
     message._merge_from_json(
@@ -823,6 +823,20 @@ def message_from_json_value(
             datetime(2024, 1, 1, tzinfo=timezone.utc)
         )
         ```
+
+    Args:
+        message_type: The message class to create.
+        data: A value as returned by `json.loads`.
+        ignore_unknown_fields: If `True`, unknown fields in the JSON data are
+            silently discarded instead of raising an error.
+        registry: Required to read google.protobuf.Any and extensions from
+            JSON format.
+
+    Returns:
+        A new message of type `message_type`.
+
+    Raises:
+        ValueError: If the data cannot be parsed as the Protobuf message.
     """
     return message_type._from_json_value(
         data, ignore_unknown_fields=ignore_unknown_fields, registry=registry

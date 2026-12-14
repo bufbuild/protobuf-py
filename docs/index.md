@@ -9,7 +9,7 @@ or extra tooling required. Native Rust module for high-performance encoding/deco
 The Pythonic API results in code that you are happy to read.
 
 ```python
-from gen.user import User
+from gen.user_pb import User
 
 user = User(first_name="Alice", last_name="Smith", active=True)
 

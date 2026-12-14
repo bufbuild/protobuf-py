@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, assert_never
 import protobuf.wkt.google.protobuf
 import protobuf.wkt.google.protobuf.compiler
 from protobuf import DescEnum, DescExtension, DescFile, DescMessage, ScalarType
-from protobuf.plugin._ident import Ident, Module
+from protobuf.plugin._ident import Ident, Module, _ident_for_desc
 from protobuf.plugin._map_imports import map_import_target
 
 if TYPE_CHECKING:
@@ -92,7 +92,7 @@ class File(Protocol):
                   imported symbol.
                 - `DescFile` as an imported module reference.
                 - `list` values are recursively flattened.
-                - Other values are formatted with `f"{arg}"`.
+                - Other values are formatted with `repr()`.
         """
 
     def ident(self, name: str, *, type_only: bool = False) -> Ident:
@@ -589,7 +589,7 @@ def _desc_ident(
     escape_module_with_hash: bool = False,
 ) -> Ident:
     """Return an importable identifier for a descriptor type."""
-    ident = Ident.for_desc(
+    ident = _ident_for_desc(
         desc, type_only=type_only, escape_module_with_hash=escape_module_with_hash
     )
     if mod := _wkt_module(desc, file_to_generate):

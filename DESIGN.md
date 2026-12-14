@@ -60,7 +60,8 @@ The goal is that protobuf messages feel like regular Python classes. A generated
 ```python
 msg = Person(name="Alice", id=42)
 msg.name  # typed attribute access
-msg[Person.desc().field["name"]]  # dynamic access by descriptor
+name_field = next(f for f in Person.desc().fields if f.name == "name")
+msg[name_field]  # dynamic access by descriptor
 msg.has_field("name")  # presence check
 msg.clear_field("name")  # clear to default
 for field in msg:  # iterate set fields
@@ -92,8 +93,6 @@ match msg.result:
     case Oneof(field="error", value=e):
         handle_error(e)
 ```
-
-Setting a field that belongs to a oneof automatically clears the other fields in the group.
 
 **Enums** are `IntEnum` subclasses. Open enums (the default in editions and proto3) accept unknown integer values and preserve them for round-tripping, while closed enums (proto2 default) reject unknown values. Exactly matching enum value name prefixes are stripped automatically — `PHONE_TYPE_MOBILE` becomes `PhoneType.MOBILE`. Value names are left unstripped if they would match an existing enum value name or start with a digit. More complex schemes such as case-insensitive matching introduce design decisions like which item to select for stripping, which also need to be communicated to the user.
 We elect for the simple scheme that matches usage which passes `buf lint`.

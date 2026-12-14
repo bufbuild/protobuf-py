@@ -124,6 +124,11 @@ def run(
         args: The command line arguments. Defaults to sys.argv.
         stdin: The input stream to read the request from. Defaults to sys.stdin.buffer.
         stdout: The output stream to write the response to. Defaults to sys.stdout.buffer.
+
+    Raises:
+        ValueError: If the options dataclass declares a field whose name is
+            reserved for framework options, such as `no_fmt_off`,
+            `escape_module_with_hash`, or `map_imports`.
     """
     if args is None:
         args = sys.argv
