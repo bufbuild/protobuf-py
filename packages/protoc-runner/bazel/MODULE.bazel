@@ -3,15 +3,16 @@
 # downloaded source matching the protoc-runner version with --override_module.
 module(name = "protoc_runner")
 
-bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "apple_support", version = "2.13.0")
+bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "protobuf")
-bazel_dep(name = "rules_cc", version = "0.2.18")
+bazel_dep(name = "rules_cc", version = "0.2.30")
 bazel_dep(name = "toolchains_llvm", version = "1.14.0")
 
 # Loaded by the toolchain repository llvm.bzl generates, which only sees this
 # module's dependencies.
-bazel_dep(name = "bazel_features", version = "1.38.0")
-bazel_dep(name = "bazel_skylib", version = "1.8.2")
+bazel_dep(name = "bazel_features", version = "1.57.0")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "mboworks_bzl", version = "0.8.0")
 
 # Linux: Bazel's auto-configured toolchain only uses gcc, so register the
@@ -23,6 +24,7 @@ register_toolchains("@llvm_toolchain//:all")
 
 # Windows: the auto-configured toolchain includes clang-cl, selected in .bazelrc,
 # which finds LLVM from BAZEL_LLVM.
-# macOS: the auto-configured toolchain uses Apple clang.
+# macOS: rules_cc does not configure a toolchain, so apple_support registers one
+# that uses Apple clang from Xcode or the command line tools.
 cc_configure = use_extension("@rules_cc//cc:extensions.bzl", "cc_configure_extension")
 use_repo(cc_configure, "local_config_cc")
