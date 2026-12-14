@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yaml
+      - scripts/check_wheels.py
 
 permissions:
   id-token: write
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install cargo-about
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-about@0.9.3
 
@@ -106,7 +107,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: matrix.manylinux != 'musllinux_1_2'
         with:
-          version: "0.13.13"
+          version: "0.13.15"
 
       - name: Test wheels
         if: matrix.manylinux != 'musllinux_1_2'
