@@ -404,9 +404,12 @@ pub fn to_json(
 /// raised the same type of error that invalid input raises, and panics
 /// otherwise.
 ///
-/// Allows one difference: Python parses a whole JSON document before reading
-/// it into a message, so it raises a syntax error that the native extension,
-/// which reads as it parses, may not reach after finding another error first.
+/// Allows JSON syntax errors to differ. Python parses a whole JSON document
+/// before reading it into a message, so it raises a syntax error that the
+/// native extension, which reads as it parses, may not reach after finding
+/// another error first. And `JSONDecodeError` isn't documented, only
+/// `ValueError`, so where native raises one, Python may raise any `ValueError`,
+/// such as for an integer with more digits than `int()` accepts.
 ///
 /// # Panics
 ///
@@ -423,10 +426,13 @@ pub fn agree<T>(
         (Err(native), Err(python)) => {
             expect_parse_error(py, &native, &format!("{context} (native)"));
             expect_parse_error(py, &python, &format!("{context} (Python)"));
-            let python_syntax_error = context == "from_json"
-                && python.is_instance(py, harness().json_decode_error.bind(py));
+            let json_decode_error = harness().json_decode_error.bind(py);
+            let syntax_error = context == "from_json"
+                && (python.is_instance(py, json_decode_error)
+                    || (native.is_instance(py, json_decode_error)
+                        && python.is_instance_of::<PyValueError>(py)));
             assert!(
-                python_syntax_error || native.get_type(py).is(python.get_type(py)),
+                syntax_error || native.get_type(py).is(python.get_type(py)),
                 "{context}: native raised {native} but Python {python}"
             );
             None
@@ -497,14 +503,53 @@ pub fn parse_json<'py>(
     json: &Bound<'py, PyAny>,
     ignore_unknown_fields: bool,
 ) -> Option<Bound<'py, PyAny>> {
-    let (native, python) = agree(
-        class.py(),
-        "from_json",
-        from_json(Implementation::Native, class, json, ignore_unknown_fields),
-        from_json(Implementation::Python, class, json, ignore_unknown_fields),
-    )?;
+    let native = from_json(Implementation::Native, class, json, ignore_unknown_fields);
+    let python = from_json(Implementation::Python, class, json, ignore_unknown_fields);
+    if let (Err(error), Ok(_)) = (&native, &python)
+        && is_jiter_digit_limit(json, error)
+    {
+        return None;
+    }
+    let (native, python) = agree(class.py(), "from_json", native, python)?;
     check_same_message("from_json", &native, &python);
     Some(native)
+}
+
+/// The most digits jiter reads in the integer part of a number.
+const JITER_MAX_INTEGER_DIGITS: usize = 4300;
+
+/// Whether `error` is jiter rejecting a number whose integer part is longer
+/// than [`JITER_MAX_INTEGER_DIGITS`]. jiter applies the limit to floats too,
+/// though Python only limits integers, and reads such a float as inf.
+fn is_jiter_digit_limit(json: &Bound<'_, PyAny>, error: &PyErr) -> bool {
+    let py = json.py();
+    if !error.is_instance(py, harness().json_decode_error.bind(py)) {
+        return false;
+    }
+    let value = error.value(py);
+    let (Ok(msg), Ok(pos)) = (
+        value.getattr("msg").and_then(|msg| msg.extract::<String>()),
+        value.getattr("pos").and_then(|pos| pos.extract::<usize>()),
+    ) else {
+        return false;
+    };
+    // The native extension reports jiter's byte offset, which is just past
+    // the first digit over the limit.
+    let data = if let Ok(bytes) = json.cast::<PyBytes>() {
+        bytes.as_bytes()
+    } else if let Ok(text) = json.cast::<PyString>() {
+        let Ok(text) = text.to_str() else {
+            return false;
+        };
+        text.as_bytes()
+    } else {
+        return false;
+    };
+    msg == "number out of range"
+        && pos
+            .checked_sub(JITER_MAX_INTEGER_DIGITS + 1)
+            .and_then(|start| data.get(start..pos))
+            .is_some_and(|digits| digits.iter().all(u8::is_ascii_digit))
 }
 
 /// Serializes the message that `binary` parses to as `class` again.
