@@ -28,7 +28,8 @@ Examples:
 
 from __future__ import annotations
 
+__all__ = ["merge_from_text", "message_from_text", "message_to_text"]
+
+
 from ._from_text import merge_from_text, message_from_text
 from ._to_text import message_to_text
-
-__all__ = ["merge_from_text", "message_from_text", "message_to_text"]
