@@ -8,8 +8,6 @@ build:linux --cxxopt=-std=c++17 --host_cxxopt=-std=c++17
 build:linux --features=fully_static_link
 
 build:macos --cxxopt=-std=c++17 --host_cxxopt=-std=c++17
-# Use the command line tools instead of requiring Xcode.
-build:macos --repo_env=BAZEL_NO_APPLE_CPP_TOOLCHAIN=1
 build:macos --macos_minimum_os=12.0
 
 # Matches protobuf's own .bazelrc, which only applies when it is the root module.
