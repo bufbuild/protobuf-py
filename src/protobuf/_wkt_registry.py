@@ -272,7 +272,7 @@ def _field_mask_path_to_json(path: str) -> str:
     parts: list[str] = []
     after_underscore = False
     for c in path:
-        if c.isupper() or (after_underscore and not c.islower()):
+        if "A" <= c <= "Z" or (after_underscore and not "a" <= c <= "z"):
             break
         if after_underscore:
             parts.append(c.upper())
