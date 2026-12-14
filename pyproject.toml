@@ -40,7 +40,7 @@ dev = [
   { include-group = "dev-required" },
   { include-group = "dev-subprojects" },
 ]
-docs = ["mkdocstrings-python==2.0.11", "zensical==0.1.5"]
+docs = ["mkdocstrings-python==2.0.11", "zensical==0.1.6"]
 
 # All dependencies required for CI, including running baseline tests.
 dev-required = [
@@ -54,17 +54,17 @@ dev-required = [
   "protoc-runner==37.0",
   "pyright==1.1.414",
   "pytest-cov==7.1.0",
-  "ruff==0.17.6",
-  "tombi==1.11.4",
-  "ty==1.2.0",
+  "ruff==0.17.7",
+  "tombi==1.12.0",
+  "ty==1.4.0",
 ]
 
 test = [
   "googleapis-googleapis-bufbuild-py==0.7.0.2.20261015202054+8ac61b9e5023",
-  "hypothesis==6.170.32",
+  "hypothesis==6.173.3",
   "pytest==9.2.0",
   "pytest-benchmark==5.3.1",
-  "pytest-xdist==3.8.0",
+  "pytest-xdist==3.9.0",
 ]
 
 # Optional dependencies, used for development of optional features. We run tests without
@@ -90,7 +90,7 @@ dev-subprojects = [
   "PyYAML==6.0.4",
   "fix-protobuf-imports==0.1.7",
   "maturin==1.16.0",
-  "protobuf==7.36.2",
+  "protobuf==7.37.0",
   "protobuf-py-bench",
 ]
 
