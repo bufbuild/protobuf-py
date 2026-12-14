@@ -3,15 +3,15 @@
 # downloaded source matching the protoc-runner version with --override_module.
 module(name = "protoc_runner")
 
-bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "protobuf")
-bazel_dep(name = "rules_cc", version = "0.2.18")
+bazel_dep(name = "rules_cc", version = "0.2.30")
 bazel_dep(name = "toolchains_llvm", version = "1.14.0")
 
 # Loaded by the toolchain repository llvm.bzl generates, which only sees this
 # module's dependencies.
-bazel_dep(name = "bazel_features", version = "1.38.0")
-bazel_dep(name = "bazel_skylib", version = "1.8.2")
+bazel_dep(name = "bazel_features", version = "1.57.0")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "mboworks_bzl", version = "0.8.0")
 
 # Linux: Bazel's auto-configured toolchain only uses gcc, so register the
