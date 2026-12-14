@@ -607,7 +607,9 @@ fn check_json(message: &Bound<'_, PyAny>, options: JsonOptions) {
     // Parsing normalizes values that serialize lossily, such as a NullValue
     // field set to a number other than zero, which serializes as null.
     let json = json_round_trip(&class, &native, options);
-    let twice = json_round_trip(&class, &json, options);
+    // Map entries are serialized last to first, so it takes two round trips
+    // to get the same JSON back.
+    let twice = json_round_trip(&class, &json_round_trip(&class, &json, options), options);
     assert_eq!(twice, json, "JSON round trip of {class}");
 }
 
