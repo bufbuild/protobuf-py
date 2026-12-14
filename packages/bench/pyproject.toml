@@ -6,7 +6,7 @@ dependencies = [
   "PyYAML==6.0.4",
   "buf-bin==1.76.0",
   "fix-protobuf-imports==0.1.7",
-  "protobuf==7.36.2",
+  "protobuf==7.37.0",
 ]
 
 [build-system]
