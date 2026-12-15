@@ -273,5 +273,5 @@ def test_merge_from_other_message_type(source: Message) -> None:
 def test_merge_from_not_a_message(source: object) -> None:
     msg = MixedFields(explicit_field=1)
     with pytest.raises(TypeError):
-        merge_from(msg, source)  # pyright: ignore[reportArgumentType]  # ty: ignore[invalid-argument-type]
+        merge_from(msg, source)  # type: ignore[type-var]  # ty: ignore[invalid-argument-type]
     assert msg == MixedFields(explicit_field=1)

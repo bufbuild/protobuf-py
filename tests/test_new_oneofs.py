@@ -11,6 +11,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
+# mypy doesn't narrow values captured by class patterns, pyright and ty do.
+# mypy: disable-error-code="union-attr,arg-type"
+
 from __future__ import annotations
 
 import copy

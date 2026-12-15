@@ -128,7 +128,7 @@ def test_clear_field_type_error() -> None:
     msg = MixedFieldsWithRequired.Bar()
     invalid_key = cast("Any", 10)
     with pytest.raises(TypeError, match="key must be a str, not int"):
-        _ = msg.clear_field(invalid_key)
+        msg.clear_field(invalid_key)
 
 
 def test_clear_field_key_error() -> None:

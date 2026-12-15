@@ -108,6 +108,10 @@ ignore = [
   "**/bench/src/bench/gen/**",  # Generated from external protos
 ]
 
+## mypy
+[tool.mypy]
+ignore_missing_imports = true
+
 ## Poe
 [tool.poe.tasks.all]
 help = "Run all tasks"
@@ -257,8 +261,8 @@ help = "Lint Python files with ruff"
 cmd = "ruff check"
 
 [tool.poe.tasks.lint-types]
-help = "Lint types with Pyright and ty"
-sequence = ["lint-types-pyright", "lint-types-ty"]
+help = "Lint types with Pyright, ty, and mypy"
+sequence = ["lint-types-pyright", "lint-types-ty", "lint-types-mypy"]
 
 [tool.poe.tasks.lint-types-pyright]
 help = "Lint types with Pyright"
@@ -277,6 +281,10 @@ sequence = [
   { cmd = "ty check --project packages/upstream-protobuf" },
   { cmd = "ty check" },
 ]
+
+[tool.poe.tasks.lint-types-mypy]
+help = "Lint types in tests with mypy, to check generated code and the public API work for its users"
+cmd = "mypy tests"
 
 [tool.poe.tasks.lint-ruff-format]
 help = "Check Python file formatting with ruff"

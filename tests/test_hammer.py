@@ -26,7 +26,7 @@ from tests.gen.messages_pb import MixedFields
 from tests.gen.scalars_pb import Scalars
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
 
 _NUM_THREADS = 16
@@ -38,7 +38,7 @@ _ITERATIONS = 100_000
 _MARSHAL_ITERATIONS = 20_000
 
 
-def _hammer(workers: list[Callable[[int], None]], iterations: int) -> None:
+def _hammer(workers: Sequence[Callable[[int], None]], iterations: int) -> None:
     barrier = threading.Barrier(len(workers))
 
     def spin(worker: Callable[[int], None]) -> None:

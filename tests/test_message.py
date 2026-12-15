@@ -25,7 +25,7 @@ from tests.gen.messages_pb import MixedFields
 
 def test_message_weakref() -> None:
     msg = MixedFields()
-    refs = WeakValueDictionary()
+    refs = WeakValueDictionary[str, MixedFields]()
     refs["msg"] = msg
     assert len(refs) == 1
     del msg

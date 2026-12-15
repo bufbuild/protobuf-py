@@ -86,7 +86,7 @@ def do_test(request: ConformanceRequest) -> Result:
     match request.payload:
         case Oneof(field="protobuf_payload", value=v):
             try:
-                message = message_type.from_binary(v)
+                message = message_type.from_binary(v)  # type: ignore[arg-type]
                 # We parse extensions lazily. To exercise the conformance tests for
                 # UTF-8 validation, we eagerly parse all recognized extensions.
                 if uf := message._unknown_fields:
