@@ -133,8 +133,8 @@ def _generate_deprecated_aliases(f: File, desc: DescFile) -> None:
     f.print(_DEPRECATED_ALIAS, " = ", _DEPRECATED)
     if has_deprecated_members:
         with f.type_checking():
-            # mypy only recognizes an overload alias created by an import, not by
-            # an assignment.
+            # We directly write the import since we need the manual import alias and it
+            # isn't worth adding that to our standard import machinery.
             f.print("from typing import overload as ", _OVERLOAD_ALIAS)
             f.print(_PROPERTY_ALIAS, " = property")
     f.print()
