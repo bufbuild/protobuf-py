@@ -16,8 +16,9 @@
 
 from __future__ import annotations
 
+__all__ = ["BinaryReader", "BinaryWriter", "Tag", "WireType"]
+
+
 from ._binary_reader import BinaryReader, Tag
 from ._binary_writer import BinaryWriter
 from ._wire_type import WireType
-
-__all__ = ["BinaryReader", "BinaryWriter", "Tag", "WireType"]
