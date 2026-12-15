@@ -68,7 +68,6 @@ _LITERAL = _TYPING.ident("Literal")
 _NO_RETURN = _TYPING.ident("NoReturn")
 _TYPE_ALIAS = _TYPING.ident("TypeAlias")
 _TYPE_CHECKING = _TYPING.ident("TYPE_CHECKING")
-_OVERLOAD = _TYPING.ident("overload")
 _ENUM_META = Module("enum").ident("EnumMeta")
 # Use private aliases to prevent collisions with gencode.
 _DEPRECATED_ALIAS = "_deprecated"
@@ -134,7 +133,9 @@ def _generate_deprecated_aliases(f: File, desc: DescFile) -> None:
     f.print(_DEPRECATED_ALIAS, " = ", _DEPRECATED)
     if has_deprecated_members:
         with f.type_checking():
-            f.print(_OVERLOAD_ALIAS, " = ", _OVERLOAD)
+            # We directly write the import since we need the manual import alias and it
+            # isn't worth adding that to our standard import machinery.
+            f.print("from typing import overload as ", _OVERLOAD_ALIAS)
             f.print(_PROPERTY_ALIAS, " = property")
     f.print()
 
