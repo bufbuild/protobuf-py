@@ -34,14 +34,13 @@ from protobuf._codegen import deprecated, file_desc
 
 if TYPE_CHECKING:
     from enum import EnumMeta
-    from typing import overload
 
     from protobuf import DescFile, Oneof
 
 
 _deprecated = deprecated
 if TYPE_CHECKING:
-    _overload = overload
+    from typing import overload as _overload
     _property = property
 
 _DeprecatedMessageFields: TypeAlias = Literal["value", "recursive", "deprecated_value"]
