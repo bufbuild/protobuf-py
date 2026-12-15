@@ -23,6 +23,26 @@ import pytest
 from tests.gen.messages_pb import MixedFields
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "explicit_field",
+        "implicit_field",
+        "message_field",
+        "oneof_group",
+        "_present",
+        "_unknown_fields",
+        "not_a_field",
+    ],
+)
+def test_delete_attribute(name: str) -> None:
+    msg = MixedFields(explicit_field=1)
+    with pytest.raises(AttributeError, match=f"cannot delete attribute '{name}'"):
+        delattr(msg, name)
+    assert msg.explicit_field == 1
+    assert msg == MixedFields(explicit_field=1)
+
+
 def test_message_weakref() -> None:
     msg = MixedFields()
     refs = WeakValueDictionary()

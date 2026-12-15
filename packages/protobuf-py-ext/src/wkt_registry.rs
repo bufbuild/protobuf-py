@@ -23,7 +23,8 @@ use crate::{
         read_message, read_scalar,
     },
     json_serialize::{
-        JsonOpts, read_int32_attr, read_int64_attr, write_message_json, write_scalar_json,
+        JsonOpts, read_int32_attr, read_int64_attr, require_float, write_message_json,
+        write_scalar_json,
     },
     json_sink::JsonSink,
     json_source::{JsonKind, JsonSource, PyTreeSource},
@@ -527,7 +528,7 @@ impl WktValue {
         match field {
             "null_value" => sink.null(),
             "number_value" => {
-                let number = kind_value.extract::<f64>()?;
+                let number = require_float(kind_value)?;
                 if !number.is_finite() {
                     return Err(PyValueError::new_err("value cannot be NaN or Infinity"));
                 }

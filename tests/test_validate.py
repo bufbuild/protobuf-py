@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 
 from protobuf import Message, Oneof, message_to_json_value
+from protobuf.wkt import Value
 
 from .gen.enums_pb import EnumMessage
 from .gen.lists_pb import Lists
@@ -54,6 +55,21 @@ def _any(value: object) -> Any:
         pytest.param(Scalars(string_field=_any(123)), "str", id="string"),
         pytest.param(Scalars(bytes_field=_any("x")), "bytes", id="bytes"),
         pytest.param(Scalars(int32_field=_any(True)), "int", id="int_rejects_bool"),
+        pytest.param(Scalars(float_field=_any(True)), "float", id="float_rejects_bool"),
+        pytest.param(
+            Scalars(double_field=_any(True)), "float", id="double_rejects_bool"
+        ),
+        pytest.param(
+            EnumMessage(color_field=_any(True)), "int", id="enum_rejects_bool"
+        ),
+        pytest.param(
+            Lists(float_list=_any([True])), "float", id="float_list_rejects_bool"
+        ),
+        pytest.param(
+            Value(kind=Oneof("number_value", _any(True))),
+            "float",
+            id="value_rejects_bool",
+        ),
         pytest.param(Scalars(bool_field=_any(0)), "bool", id="bool_rejects_int"),
         pytest.param(Lists(int32_list=_any((1, 2, 3))), "list", id="list"),
         pytest.param(Maps(int32_to_int32=_any([(0, 1), (1, 2)])), "dict", id="dict"),
@@ -78,6 +94,8 @@ def test_wrong_field_type(message: Message, match: str) -> None:
         pytest.param(Scalars(sfixed64_field=-(2**63) - 1), id="sfixed64_underflow"),
         pytest.param(Scalars(float_field=3.4028234663852886e39), id="float_postive"),
         pytest.param(Scalars(float_field=-3.4028234663852886e39), id="float_nagative"),
+        # Beyond FLT_MAX, though it would round down to it.
+        pytest.param(Scalars(float_field=3.4028235677973306e38), id="float_rounds"),
     ],
 )
 def test_numeric_out_of_range(message: Message) -> None:
@@ -155,6 +173,14 @@ def test_oneof_unknown_field() -> None:
         Oneofs(scalars=_any(Oneof(field="nonexistent", value=123))),
         ValueError,
         match="unknown oneof field 'nonexistent'",
+    )
+
+
+def test_oneof_field_of_other_oneof() -> None:
+    _test_validation(
+        Oneofs(scalars=_any(Oneof(field="only_field", value="x"))),
+        ValueError,
+        match="Oneofs.scalars: unknown oneof field 'only_field'",
     )
 
 
