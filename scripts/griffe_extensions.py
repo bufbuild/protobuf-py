@@ -15,7 +15,6 @@
 """Griffe extensions for the API docs."""
 
 # Loaded by mkdocstrings from its path, not imported as a package.
-# ruff: noqa: INP001
 
 from __future__ import annotations
 
