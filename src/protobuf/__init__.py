@@ -16,40 +16,6 @@
 
 from __future__ import annotations
 
-from ._descriptors import (
-    DescComments,
-    DescEnum,
-    DescEnumValue,
-    DescExtension,
-    DescField,
-    DescFieldValue,
-    DescFieldValueEnum,
-    DescFieldValueList,
-    DescFieldValueMap,
-    DescFieldValueMessage,
-    DescFieldValueScalar,
-    DescFieldValueSingular,
-    DescFile,
-    DescMessage,
-    DescMethod,
-    DescOneof,
-    DescService,
-    FieldPresence,
-    ScalarType,
-)
-from ._enum import Enum, enum_is_unknown
-from ._extension import Extension
-from ._from_binary import merge_from_binary
-from ._from_json import merge_from_json, message_from_json_value
-from ._merge import merge_from
-from ._message import Message
-from ._oneof import Oneof
-from ._registry import Registry
-from ._supported_editions import maximum_supported_edition, minimum_supported_edition
-from ._to_json import message_to_json_value
-from ._unknown import UnknownField
-from ._version import __version__
-
 __all__ = [
     "DescComments",
     "DescEnum",
@@ -86,3 +52,38 @@ __all__ = [
     "message_to_json_value",
     "minimum_supported_edition",
 ]
+
+
+from ._descriptors import (
+    DescComments,
+    DescEnum,
+    DescEnumValue,
+    DescExtension,
+    DescField,
+    DescFieldValue,
+    DescFieldValueEnum,
+    DescFieldValueList,
+    DescFieldValueMap,
+    DescFieldValueMessage,
+    DescFieldValueScalar,
+    DescFieldValueSingular,
+    DescFile,
+    DescMessage,
+    DescMethod,
+    DescOneof,
+    DescService,
+    FieldPresence,
+    ScalarType,
+)
+from ._enum import Enum, enum_is_unknown
+from ._extension import Extension
+from ._from_binary import merge_from_binary
+from ._from_json import merge_from_json, message_from_json_value
+from ._merge import merge_from
+from ._message import Message
+from ._oneof import Oneof
+from ._registry import Registry
+from ._supported_editions import maximum_supported_edition, minimum_supported_edition
+from ._to_json import message_to_json_value
+from ._unknown import UnknownField
+from ._version import __version__

@@ -173,8 +173,11 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
                 If `True`, use the Protobuf field name instead.
 
         Raises:
-            ValueError: If a google.protobuf.Any field cannot be resolved
-                through the registry.
+            ValueError: If a required field is not set, or a
+                google.protobuf.Any field cannot be resolved through the
+                registry.
+            RecursionError: If messages are nested more than 100 levels
+                deep, including when a message contains itself.
         """
         from ._validate import validate  # noqa: PLC0415
 
@@ -300,6 +303,10 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
             self._set_field_number_present(field.number)
         object_setattr(self, name, value)
         return None
+
+    def __delattr__(self, name: str, /) -> None:
+        msg = f"cannot delete attribute '{name}'"
+        raise AttributeError(msg)
 
     def has_field(self, key: FieldNamesT, /) -> bool:
         """Check if a field is set by its proto name (e.g., `msg.has_field("field_name")`).
@@ -793,6 +800,9 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
 
     def _clear_field_number_present(self, number: int) -> None:
         self._present.discard(number)
+
+    def _finish_boot(self) -> None:
+        """Finishes setting up a bootstrap message. Overridden by native code."""
 
     def _get_or_init_unknown_fields(self) -> dict[int, list[bytes]]:
         if (uf := self._unknown_fields) is None:

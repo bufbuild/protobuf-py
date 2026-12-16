@@ -1,6 +1,6 @@
 use pyo3::{
     Bound, IntoPyObject as _, IntoPyObjectExt as _, Py, PyAny, PyErr, PyResult, Python,
-    exceptions::{PyTypeError, PyUnicodeDecodeError},
+    exceptions::{PyAttributeError, PyTypeError, PyUnicodeDecodeError},
     pyclass, pyfunction, pymethods,
     sync::PyOnceLock,
     types::{
@@ -29,8 +29,9 @@ use crate::{
 /// pure Python.
 #[pyclass(subclass, frozen, weakref, module = "protobuf_ext")]
 pub(super) struct NativeMessage {
-    /// Pointer to the marshaler for this message type. Only missing for bootstraps protos.
-    marshaler: Option<MessageMarshaler>,
+    /// The marshaler for this message type. Unset for bootstrap protos until
+    /// `_finish_boot` is called.
+    marshaler: PyOnceLock<MessageMarshaler>,
 
     present: BitSet,
     unknown_fields: PyOnceLock<Py<PyDict>>,
@@ -48,16 +49,15 @@ impl NativeMessage {
         _kwargs: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<Self> {
         let marshaler_any = cls.getattr_opt(&Constants::get(py)?.ext_marshaler)?;
-        let marshaler = if let Some(marshaler_any) = &marshaler_any {
-            Some(marshaler_any.cast::<MessageMarshaler>()?.get().clone())
-        } else {
-            None
-        };
+        let marshaler = PyOnceLock::new();
         let present = if let Some(marshaler_any) = &marshaler_any {
-            let marshaler = marshaler_any.cast::<MessageMarshaler>()?;
-            BitSet::new(marshaler.get().max_field_number)
+            let marshaler_value = marshaler_any.cast::<MessageMarshaler>()?.get().clone();
+            let present = BitSet::new(marshaler_value.max_field_number);
+            let _ = marshaler.set(py, marshaler_value);
+            present
         } else {
-            // Don't know the maximum field number yet. This only happens for bootstrap protos.
+            // Bootstrap protos are created before the maximum field number is
+            // known. `_finish_boot` resizes the bitset later.
             BitSet::new(u32::MAX)
         };
         Ok(Self {
@@ -249,6 +249,13 @@ impl NativeMessage {
         Ok(())
     }
 
+    #[expect(clippy::unused_self, reason = "Python method")]
+    fn __delattr__(&self, name: &Bound<'_, PyString>) -> PyResult<()> {
+        Err(PyAttributeError::new_err(format!(
+            "cannot delete attribute '{name}'"
+        )))
+    }
+
     fn __copy__<'py>(
         slf: &Bound<'py, Self>,
         py: Python<'py>,
@@ -335,6 +342,15 @@ impl NativeMessage {
             let slf_value = member.attr.get(py, slf)?;
             let other_value = member.attr.get(py, other)?;
             if !slf_value.is(&other_value) && !slf_value.eq(&other_value)? {
+                return Ok(false);
+            }
+            // An implicit-presence float set to -0.0 is set, unlike 0.0, though
+            // the two values compare equal.
+            if member.field_number.is_none()
+                && (slf_value.is_instance_of::<PyFloat>()
+                    || other_value.is_instance_of::<PyFloat>())
+                && scalar_is_zero_value(&slf_value)? != scalar_is_zero_value(&other_value)?
+            {
                 return Ok(false);
             }
         }
@@ -448,6 +464,16 @@ impl NativeMessage {
         self.present.set(field_number, false);
     }
 
+    /// Sets the marshaler and resizes the bitset of a bootstrap proto, so it
+    /// behaves like any other message of its type.
+    #[pyo3(name = "_finish_boot")]
+    fn finish_boot(slf: &Bound<'_, Self>) -> PyResult<()> {
+        let marshaler = NativeMessage::get_marshaler(slf)?;
+        slf.get().present.resize(marshaler.max_field_number);
+        let _ = slf.get().marshaler.set(slf.py(), marshaler);
+        Ok(())
+    }
+
     #[getter(_present)]
     fn present<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
         let list = PyList::empty(py);
@@ -482,7 +508,7 @@ impl NativeMessage {
     }
 
     pub(crate) fn get_marshaler(slf: &Bound<'_, Self>) -> PyResult<MessageMarshaler> {
-        if let Some(marshaler) = &slf.get().marshaler {
+        if let Some(marshaler) = slf.get().marshaler.get(slf.py()) {
             Ok(marshaler.clone())
         } else {
             Ok(slf

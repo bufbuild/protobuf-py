@@ -49,6 +49,13 @@ def test_negative_zero_double() -> None:
     )
 
 
+def test_float32_max() -> None:
+    flt_max = 3.4028234663852886e38
+    msg = ImplicitFields(float_field=flt_max, double_field=-0.0)
+    assert ImplicitFields.from_binary(msg.to_binary()).float_field == flt_max
+    assert ImplicitFields.from_json(msg.to_json()).float_field == flt_max
+
+
 def test_int_coerced() -> None:
     msg = ImplicitFields(float_field=1)
     assert ImplicitFields.from_binary(msg.to_binary()).float_field == 1.0

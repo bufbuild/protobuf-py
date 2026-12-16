@@ -18,7 +18,7 @@ from __future__ import annotations
 
 def proto_snake_case(name: str) -> str:
     """Convert lowerCamelCase to proto snake_case."""
-    return "".join(f"_{c.lower()}" if c.isupper() else c for c in name)
+    return "".join(f"_{c.lower()}" if "A" <= c <= "Z" else c for c in name)
 
 
 def proto_camel_case(snake: str) -> str:

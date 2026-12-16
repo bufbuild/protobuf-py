@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 from base64 import b64encode
 from dataclasses import dataclass
@@ -214,13 +215,45 @@ def _message_to_json_value(message: Message, opts: ToJsonOptions) -> JsonValue:
 # https://github.com/pypy/pypy/issues/5547
 _ENSURE_ASCII = sys.implementation.name == "pypy"
 
+_SURROGATE = re.compile("[\ud800-\udfff]")
+# How json.dumps writes a surrogate with ensure_ascii.
+_SURROGATE_ESCAPE = re.compile(r"\\ud[89a-f][0-9a-f]{2}")
+
 
 def to_json(message: Message, opts: ToJsonOptions) -> str:
-    return json.dumps(
-        _message_to_json_value(message, opts),
-        separators=(",", ":"),
-        ensure_ascii=_ENSURE_ASCII,
-    )
+    value = _message_to_json_value(message, opts)
+    result = json.dumps(value, separators=(",", ":"), ensure_ascii=_ENSURE_ASCII)
+    # A lone surrogate can't be encoded as UTF-8, so the output wouldn't be
+    # valid JSON text. Raise like str.encode does, as the native extension
+    # does. Scanning the output is fast, so only walk the value when it has
+    # a surrogate.
+    if (
+        _SURROGATE_ESCAPE.search(result)
+        if _ENSURE_ASCII
+        else not result.isascii() and _SURROGATE.search(result)
+    ) and (string := _find_surrogate(value)) is not None:
+        string.encode()
+    return result
+
+
+def _find_surrogate(value: JsonValue) -> str | None:
+    """Return the first string in the value containing a lone surrogate."""
+    match value:
+        case str():
+            return value if _SURROGATE.search(value) else None
+        case list():
+            for item in value:
+                if (found := _find_surrogate(item)) is not None:
+                    return found
+        case dict():
+            for key, item in value.items():
+                if (found := _find_surrogate(key)) is not None:
+                    return found
+                if (found := _find_surrogate(item)) is not None:
+                    return found
+        case _:
+            pass
+    return None
 
 
 def message_to_json_value(
@@ -243,7 +276,10 @@ def message_to_json_value(
     Examples:
         ```python
         user = User(
-            name="Alice", created_at=Timestamp.from_datetime(datetime(2024, 1, 1))
+            name="Alice",
+            created_at=Timestamp.from_datetime(
+                datetime(2024, 1, 1, tzinfo=timezone.utc)
+            ),
         )
         # For example, a request to a task runner
         request = {"task": "save_user", "user": message_to_json_value(user)}
@@ -252,6 +288,29 @@ def message_to_json_value(
             == '{"task": "save_user", "user": {"name": "Alice", "createdAt": "2024-01-01T00:00:00Z"}}'
         )
         ```
+
+    Args:
+        message: The message to convert.
+        registry: A registry for resolving google.protobuf.Any messages
+            and extensions.
+        always_emit_implicit: By default, fields with implicit presence
+            are omitted when set to their zero value (e.g. an empty
+            list, a proto3 int32 field with value 0). If `True`, include
+            these fields in the output.
+        print_enums_as_ints: By default, the enum value name as defined
+            in Protobuf is used. If `True`, use the numeric value instead.
+        use_proto_field_name: By default, field names use the
+            json_name field option, which defaults to lowerCamelCase.
+            If `True`, use the Protobuf field name instead.
+
+    Returns:
+        A value that can be passed to `json.dumps`.
+
+    Raises:
+        ValueError: If a required field is not set, or a
+            google.protobuf.Any field cannot be resolved through the registry.
+        RecursionError: If messages are nested more than 100 levels
+            deep, including when a message contains itself.
     """
     return message._to_json_value(
         registry=registry,

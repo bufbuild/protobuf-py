@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from protobuf.plugin import Ident, Module
+from protobuf.plugin._ident import _ident_for_desc
 
 if TYPE_CHECKING:
     from tests._protoc import Protoc
@@ -92,7 +93,7 @@ class TestIdentForDesc:
                 'syntax = "proto3"; package foo.bar;',
                 name="foo/bar-module/baz-service.proto",
             )
-            ident = Ident.for_desc(desc, escape_module_with_hash=True)
+            ident = _ident_for_desc(desc, type_only=False, escape_module_with_hash=True)
             assert ident.name == "baz_service_2fcc6f38_pb"
             assert ident.module == Module(".foo.bar_module_c243e363")
             assert ident.type_only is False

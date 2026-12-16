@@ -35,17 +35,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Modules that cannot be imported without protoc. They are ignored on platforms
-# protoc-runner has no wheels for, where the protoc fixture skips other tests.
-PROTOC_MODULES = [
-    "tests/_protoc.py",
-    "tests/conformance",
-    "tests/plugin/test_protoc_gen_py.py",
-    "tests/plugin/test_run.py",
-    "tests/plugin/test_schema.py",
-]
-PROTOC_MISSING_PLATFORMS = ("win_arm64",)
-
 
 def python_request(wheel: Path) -> str:
     """Return the uv request for the Python the wheel was built for."""
@@ -58,7 +47,6 @@ def python_request(wheel: Path) -> str:
 def check(wheel: Path, envs: Path) -> None:
     """Install the wheel and run the tests against it."""
     request = python_request(wheel)
-    has_protoc = not wheel.stem.endswith(PROTOC_MISSING_PLATFORMS)
     print(f"== {wheel.name} on Python {request}", flush=True)  # noqa: T201
     venv = envs / wheel.stem
     python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -92,18 +80,13 @@ def check(wheel: Path, envs: Path) -> None:
             str(ROOT),
             str(ROOT / "packages" / "protobuf-py"),
             str(ROOT / "packages" / "protoc-gen-py"),
-            *([str(ROOT / "packages" / "upstream-protobuf")] if has_protoc else []),
+            str(ROOT / "packages" / "upstream-protobuf"),
         ],
         check=True,
         env={**os.environ, "VIRTUAL_ENV": str(venv)},
     )
-    ignored = [] if has_protoc else [f"--ignore={path}" for path in PROTOC_MODULES]
-    # protoc-runner's conformance runner is linked against glibc, so it cannot run on
-    # musl even though protoc-runner publishes the same wheel for both.
-    if "musllinux" in wheel.stem:
-        ignored.append("--ignore=tests/conformance")
     subprocess.run(  # noqa: S603
-        [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", *ignored, "tests"],
+        [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"],
         check=True,
         cwd=ROOT,
     )

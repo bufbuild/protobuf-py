@@ -4,6 +4,7 @@ use jiter::{Jiter, JiterError, NumberAny, NumberInt, Peek};
 use pyo3::{
     Bound, IntoPyObject as _, PyAny, PyErr, PyResult, Python,
     exceptions::{PyOverflowError, PyTypeError, PyValueError},
+    pyclass, pymethods,
     types::{
         PyAnyMethods as _, PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyStringMethods as _,
     },
@@ -32,6 +33,10 @@ pub(crate) trait JsonSource<'py> {
     fn next_bool(&mut self) -> PyResult<bool>;
     /// Reads a JSON number as a Python `int` or `float` object.
     fn next_number(&mut self) -> PyResult<Bound<'py, PyAny>>;
+    /// Reads a JSON number to keep in a materialized tree. Unlike
+    /// `next_number`, the integer `-0` is read as a [`NegativeZero`] so that
+    /// it can still be read as the float `-0.0` from the tree.
+    fn next_number_tree(&mut self) -> PyResult<Bound<'py, PyAny>>;
     // Reads a JSON number.
     fn next_float(&mut self) -> PyResult<f64>;
     /// Reads a JSON string as a Python string object.
@@ -111,6 +116,19 @@ fn peek_to_kind(peek: Peek) -> JsonKind {
     }
 }
 
+/// Stands in for the integer `-0` in a materialized tree. A Python int can't be
+/// negative zero, but a float field must read `-0` as `-0.0`.
+#[pyclass(frozen, module = "protobuf_ext")]
+pub(crate) struct NegativeZero;
+
+#[pymethods]
+impl NegativeZero {
+    #[expect(clippy::unused_self, reason = "Python method")]
+    fn __repr__(&self) -> &'static str {
+        "-0"
+    }
+}
+
 fn number_any_to_py(py: Python<'_>, number: NumberAny) -> PyResult<Bound<'_, PyAny>> {
     match number {
         NumberAny::Int(NumberInt::Int(value)) => Ok(PyInt::new(py, value).into_any()),
@@ -153,6 +171,21 @@ impl<'py> JsonSource<'py> for JiterSource<'py> {
             .jiter
             .next_number()
             .map_err(|err| jiter_decode_error(py, data, &err))?;
+        number_any_to_py(py, number)
+    }
+
+    fn next_number_tree(&mut self) -> PyResult<Bound<'py, PyAny>> {
+        let (py, data) = (self.py, self.data);
+        let start = self.jiter.current_index();
+        let number = self
+            .jiter
+            .next_number()
+            .map_err(|err| jiter_decode_error(py, data, &err))?;
+        if matches!(number, NumberAny::Int(NumberInt::Int(0)))
+            && self.jiter.slice_to_current(start).contains(&b'-')
+        {
+            return Ok(Bound::new(py, NegativeZero)?.into_any());
+        }
         number_any_to_py(py, number)
     }
 
@@ -292,7 +325,10 @@ impl<'py> JsonSource<'py> for PyTreeSource<'py> {
             Ok(JsonKind::Null)
         } else if value.is_instance_of::<PyBool>() {
             Ok(JsonKind::Bool)
-        } else if value.is_instance_of::<PyInt>() || value.is_instance_of::<PyFloat>() {
+        } else if value.is_instance_of::<PyInt>()
+            || value.is_instance_of::<PyFloat>()
+            || value.is_exact_instance_of::<NegativeZero>()
+        {
             Ok(JsonKind::Number)
         } else if value.is_instance_of::<PyString>() {
             Ok(JsonKind::String)
@@ -322,12 +358,24 @@ impl<'py> JsonSource<'py> for PyTreeSource<'py> {
     }
 
     fn next_number(&mut self) -> PyResult<Bound<'py, PyAny>> {
+        let value = self.take_current()?;
+        if value.is_exact_instance_of::<NegativeZero>() {
+            return Ok(PyInt::new(self.py, 0).into_any());
+        }
+        Ok(value)
+    }
+
+    fn next_number_tree(&mut self) -> PyResult<Bound<'py, PyAny>> {
         self.take_current()
     }
 
     fn next_float(&mut self) -> PyResult<f64> {
         let py = self.py;
-        self.take_current()?.extract::<f64>().map_err(|err| {
+        let value = self.take_current()?;
+        if value.is_exact_instance_of::<NegativeZero>() {
+            return Ok(-0.0);
+        }
+        value.extract::<f64>().map_err(|err| {
             if err.is_instance_of::<PyOverflowError>(py) {
                 int_too_large_for_float()
             } else {

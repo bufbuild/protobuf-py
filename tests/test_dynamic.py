@@ -21,11 +21,18 @@ from typing import TYPE_CHECKING, Any, cast
 import pytest
 
 import protobuf
+from protobuf._file_registry import create_file_registry
 from protobuf.wkt._mixin import (
     AnyMixin,
     DurationMixin,
     FileDescriptorSetMixin,
     TimestampMixin,
+)
+from protobuf.wkt.google.protobuf.descriptor_pb import (
+    DescriptorProto,
+    FieldDescriptorProto,
+    FileDescriptorProto,
+    FileDescriptorSet,
 )
 
 if TYPE_CHECKING:
@@ -284,3 +291,95 @@ def test_dynamic_wkt_file_descriptor_set_mixin(protoc: Protoc) -> None:
     fds_class = desc.type
     assert issubclass(fds_class, FileDescriptorSetMixin)
     assert hasattr(fds_class, "to_registry")
+
+
+def _file_with_ref(name: str, *deps: str) -> FileDescriptorProto:
+    """A file declaring message `<Stem>` with a field per imported file's message."""
+    fields = [
+        FieldDescriptorProto(
+            name=f"f_{dep.removesuffix('.proto')}",
+            number=i,
+            type=FieldDescriptorProto.Type.MESSAGE,
+            type_name=f".{dep.removesuffix('.proto').upper()}",
+        )
+        for i, dep in enumerate(deps, start=1)
+    ]
+    return FileDescriptorProto(
+        name=name,
+        syntax="proto3",
+        dependency=list(deps),
+        message_type=[
+            DescriptorProto(name=name.removesuffix(".proto").upper(), field=fields)
+        ],
+    )
+
+
+def _field_message(msg: protobuf.DescMessage, name: str) -> protobuf.DescMessage:
+    field = next(f for f in msg.fields if f.name == name)
+    assert isinstance(field.value, protobuf.DescFieldValueMessage)
+    return field.value.message
+
+
+# root imports a; a imports b and c; c imports b, so b must precede c.
+_DIAMOND = (
+    _file_with_ref("root.proto", "a.proto"),
+    _file_with_ref("a.proto", "b.proto", "c.proto"),
+    _file_with_ref("c.proto", "b.proto"),
+    _file_with_ref("b.proto"),
+)
+
+
+def test_file_descriptor_set_any_order() -> None:
+    reg = FileDescriptorSet(file=list(_DIAMOND)).to_registry()
+    root = reg.message("ROOT")
+    assert root is not None
+    c = reg.message("C")
+    assert c is not None
+    assert _field_message(c, "f_b") is reg.message("B")
+    assert [d.name for d in root.file.dependencies] == ["a.proto"]
+
+
+def test_file_descriptor_set_missing_import() -> None:
+    with pytest.raises(ValueError, match=r"unable to resolve b\.proto"):
+        FileDescriptorSet(file=list(_DIAMOND[:3])).to_registry()
+
+
+def test_file_descriptor_set_import_cycle() -> None:
+    files = [_file_with_ref("x.proto", "y.proto"), _file_with_ref("y.proto", "x.proto")]
+    with pytest.raises(ValueError, match="import cycle"):
+        FileDescriptorSet(file=files).to_registry()
+
+
+def test_create_file_registry_nested_import_order() -> None:
+    files = {f.name: f for f in _DIAMOND}
+    reg = create_file_registry(files["root.proto"], files.get)
+    c = reg.message("C")
+    assert c is not None
+    assert _field_message(c, "f_b") is reg.message("B")
+
+
+@pytest.mark.parametrize("built", [False, True], ids=["proto", "desc_file"])
+def test_create_file_registry_resolved_name_mismatch(built: bool) -> None:
+    b = _file_with_ref("b.proto")
+    b_resolved = (
+        FileDescriptorSet(file=[b]).to_registry().file("b.proto") if built else b
+    )
+    # Two importers of the same mismatched path, so a stale cycle-tracking
+    # entry from the first would surface as a false cycle on the second.
+    files = {
+        "x.proto": FileDescriptorProto(
+            name="x.proto", syntax="proto3", dependency=["./b.proto", "y.proto"]
+        ),
+        "y.proto": FileDescriptorProto(
+            name="y.proto", syntax="proto3", dependency=["./b.proto"]
+        ),
+    }
+
+    def resolve(path: str) -> protobuf.DescFile | FileDescriptorProto | None:
+        return b_resolved if path == "./b.proto" else files.get(path)
+
+    with pytest.raises(
+        ValueError,
+        match=r"resolving \./b\.proto, imported by x\.proto, returned file named b\.proto",
+    ):
+        create_file_registry(files["x.proto"], resolve)

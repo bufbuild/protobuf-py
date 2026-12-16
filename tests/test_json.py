@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
@@ -26,6 +27,7 @@ from protobuf import (
     message_from_json_value,
     message_to_json_value,
 )
+from protobuf.wkt import Any as AnyMsg, Duration, ListValue, Struct, Timestamp
 
 from .gen.enums_pb import ClosedColor, Color, EnumMessage
 from .gen.json_enum_names_pb import JsonEnumNames, Season
@@ -542,6 +544,25 @@ def test_from_json_unpaired_surrogate(data: str, ignore_unknown_fields: bool) ->
         Scalars.from_json(data.encode(), ignore_unknown_fields=ignore_unknown_fields)
 
 
+@pytest.mark.parametrize(
+    "message",
+    [
+        pytest.param(Scalars(string_field="\ud800"), id="high"),
+        pytest.param(Scalars(string_field="a\udc00"), id="low"),
+        pytest.param(Lists(string_list=["ok", "\ud800"]), id="list"),
+        pytest.param(Maps(string_to_string={"\ud800": "v"}), id="map key"),
+    ],
+)
+def test_to_json_unpaired_surrogate(message: Message) -> None:
+    with pytest.raises(UnicodeEncodeError, match="surrogates not allowed"):
+        message.to_json()
+
+
+def test_to_json_paired_surrogates() -> None:
+    msg = Scalars(string_field="\U0001f600")
+    assert Scalars.from_json(msg.to_json()) == msg
+
+
 def test_from_json_paired_surrogates() -> None:
     msg = Scalars.from_json(b'{"stringField": "\\ud83d\\ude00"}')
     assert msg.string_field == "\U0001f600"
@@ -668,6 +689,47 @@ def test_from_json_repeated_enum_error(
 ) -> None:
     with pytest.raises(exc_type, match=match):
         EnumMessage.from_json(json.dumps(json_obj))
+
+
+_LONG = "s" * 31
+
+
+@pytest.mark.parametrize(
+    ("message_type", "json_str", "expected"),
+    [
+        (ExplicitFields, '{"messageField": [1, {"a": 2}]}', "from JSON: Array(2)"),
+        (ExplicitFields, f'{{"messageField": "{_LONG}"}}', "from JSON: string"),
+        (ExplicitFields, '{"messageField": null, "a": 1}', "key: 'a' is unknown"),
+        (EnumMessage, '{"colorList": ["NONEXISTENT"]}', 'from JSON: "NONEXISTENT"'),
+        (EnumMessage, '{"colorList": [{"a": 1}]}', "from JSON: object"),
+        (EnumMessage, '{"colorList": [true]}', "from JSON: true"),
+        (Scalars, '{"int32Field": "abc"}', 'invalid integer value: "abc"'),
+        (Scalars, '{"int32Field": " 1"}', 'invalid integer value: " 1"'),
+        (Scalars, '{"int32Field": 1.5}', "non-integer float: 1.5"),
+        (Scalars, '{"doubleField": "a\\"b"}', 'invalid float/double value: "a\\"b"'),
+        (
+            Scalars,
+            f'{{"doubleField": "{_LONG}"}}',
+            "invalid float/double value: string",
+        ),
+        (Scalars, '{"floatField": 1e300}', "float value out of range: 1e+300"),
+        (Maps, '{"boolToBool": {"maybe": true}}', 'bool map key value "maybe"'),
+        (Struct, "[1]", "from JSON: Array(1)"),
+        (ListValue, '{"a": 1}', "from JSON: object"),
+        (Timestamp, '{"a": 1}', "from JSON: object"),
+        (Duration, '"1x"', 'from JSON: "1x"'),
+        (Duration, f'"{_LONG}"', "from JSON: string"),
+        (AnyMsg, '{"@type": 1}', "@type is invalid: 1"),
+        (AnyMsg, '{"value": 1}', "@type is invalid: null"),
+    ],
+)
+def test_from_json_error_formats_value(
+    message_type: type[Message], json_str: str, expected: str
+) -> None:
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        message_type.from_json(json_str)
+    with pytest.raises(ValueError, match=re.escape(expected)):
+        message_from_json_value(message_type, json.loads(json_str))
 
 
 @pytest.mark.parametrize("value", ["abc", [], True, 123])

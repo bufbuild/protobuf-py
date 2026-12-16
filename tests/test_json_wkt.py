@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -166,6 +167,7 @@ def test_duration(seconds: int, nanos: int, expected: str) -> None:
             ["user.display_name", "photo"], "user.displayName,photo", id="with_paths"
         ),
         pytest.param([], "", id="empty"),
+        pytest.param(["caf\u00c9_au_lait"], "caf\u00c9AuLait", id="non-ascii"),
     ],
 )
 def test_field_mask(paths: list[str], expected: str) -> None:
@@ -456,8 +458,9 @@ def test_field_mask_to_json_paths(paths: list[str], expected: str) -> None:
         "foo_3_bar",
         "foo__bar",
         "foo_",
-        # An uppercase letter without a lowercase form.
+        "foo_\u00e9",
         "foo_\u03d4",
+        "foo_\u058b",
     ],
 )
 def test_field_mask_to_json_irreversible(path: str) -> None:
@@ -605,6 +608,55 @@ def test_from_json_recursion_limit(
         message_from_json_value(message_type, json.loads(too_deep))
 
 
+def _nested_any(depth: int) -> str:
+    any_url = "type.googleapis.com/google.protobuf.Any"
+    value_url = "type.googleapis.com/google.protobuf.Value"
+    return (
+        f'{{"@type":"{any_url}","value":' * depth
+        + f'{{"@type":"{value_url}","value":1}}'
+        + "}" * depth
+    )
+
+
+def test_any_from_json_recursion_limit() -> None:
+    registry = Registry(AnyMsg, Value)
+    max_depth = 99
+    msg = AnyMsg.from_json(_nested_any(max_depth), registry=registry)
+    assert (
+        message_from_json_value(
+            AnyMsg, json.loads(_nested_any(max_depth)), registry=registry
+        )
+        == msg
+    )
+
+    too_deep = _nested_any(max_depth + 1)
+    with pytest.raises(
+        ValueError, match="exceeded maximum recursion depth 100 while parsing message"
+    ):
+        AnyMsg.from_json(too_deep, registry=registry)
+    with pytest.raises(
+        ValueError, match="exceeded maximum recursion depth 100 while parsing message"
+    ):
+        message_from_json_value(AnyMsg, json.loads(too_deep), registry=registry)
+
+
+@pytest.mark.parametrize(
+    ("message_type", "json_str"),
+    [
+        pytest.param(AnyMsg, _nested_any(100_000), id="Any-anys"),
+        pytest.param(AnyMsg, _nested_objects(100_000), id="Any-objects"),
+        pytest.param(Scalars, _nested_lists(100_000), id="message-lists"),
+        pytest.param(Timestamp, _nested_lists(100_000), id="Timestamp-lists"),
+        pytest.param(Int32Value, _nested_lists(100_000), id="Int32Value-lists"),
+        pytest.param(FieldMask, _nested_lists(100_000), id="FieldMask-lists"),
+        pytest.param(Struct, _nested_objects(100_000), id="Struct-objects"),
+    ],
+)
+def test_from_json_far_too_deep(message_type: type[Message], json_str: str) -> None:
+    with pytest.raises(ValueError):  # noqa: PT011 - the error depends on the stack size
+        message_type.from_json(json_str, registry=Registry(AnyMsg, Value))
+
+
 @pytest.mark.parametrize(
     ("json_str", "error_type", "match"),
     [
@@ -624,6 +676,51 @@ def test_any_from_json_error(
 ) -> None:
     with pytest.raises(error_type, match=match):
         AnyMsg.from_json(json_str, registry=Registry(Scalars))
+
+
+@pytest.mark.parametrize(
+    ("json_str", "read"),
+    [
+        pytest.param(
+            '{"@type": "type.googleapis.com/google.protobuf.DoubleValue", "value": -0}',
+            lambda m: m.unpack(DoubleValue).value,
+            id="DoubleValue",
+        ),
+        pytest.param(
+            '{"@type": "type.googleapis.com/google.protobuf.Value", "value": -0}',
+            lambda m: m.unpack(Value).kind.value,
+            id="Value",
+        ),
+        pytest.param(
+            '{"@type": "type.googleapis.com/google.protobuf.Struct", "value": {"a": -0}}',
+            lambda m: m.unpack(Struct).fields["a"].kind.value,
+            id="Struct",
+        ),
+        pytest.param(
+            '{"doubleField": -0, "@type": "type.googleapis.com/Scalars"}',
+            lambda m: m.unpack(Scalars).double_field,
+            id="message",
+        ),
+    ],
+)
+def test_any_from_json_negative_zero(
+    json_str: str, read: Callable[[AnyMsg], float]
+) -> None:
+    registry = Registry(DoubleValue, Value, Struct, Scalars)
+    value = read(AnyMsg.from_json(json_str, registry=registry))
+    assert value == 0
+    assert math.copysign(1, value) == -1
+
+
+def test_any_from_json_negative_zero_int() -> None:
+    any_msg = AnyMsg.from_json(
+        '{"@type": "type.googleapis.com/Scalars", "int32Field": -0}',
+        registry=Registry(Scalars),
+    )
+    msg = any_msg.unpack(Scalars)
+    assert msg is not None
+    assert msg.int32_field == 0
+    assert type(msg.int32_field) is int
 
 
 def _test_roundtrip(message: Message, expected: Any) -> None:

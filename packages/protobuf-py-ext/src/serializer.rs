@@ -14,8 +14,8 @@ use pyo3::{
     Bound, Py, PyAny, PyErr, PyResult, Python,
     exceptions::{PyOverflowError, PyRecursionError, PyTypeError, PyValueError},
     types::{
-        PyAnyMethods as _, PyBool, PyBytes, PyBytesMethods as _, PyDict, PyDictMethods as _, PyInt,
-        PyList, PyListMethods as _, PyString, PyStringMethods as _, PyType,
+        PyAnyMethods as _, PyBool, PyBytes, PyBytesMethods as _, PyDict, PyInt, PyList,
+        PyListMethods as _, PyString, PyStringMethods as _, PyType,
     },
 };
 
@@ -310,6 +310,13 @@ impl FieldSerializer {
                 Self::write_single_scalar_value(*scalar_type, value, buffer)?;
             }
             FieldSerializerValue::Enum(e) => {
+                if value.is_instance_of::<PyBool>() || !value.is_instance_of::<PyInt>() {
+                    return Err(PyTypeError::new_err(format!(
+                        "expected int for enum {}, got {}",
+                        e.type_name,
+                        value.get_type()
+                    )));
+                }
                 let value = value.extract::<i32>().map_err(|err| {
                     if err.is_instance_of::<PyOverflowError>(py) {
                         out_of_range(value, "enum")
@@ -445,11 +452,10 @@ impl FieldSerializer {
             }
             ScalarType::Float => {
                 let value_f64 = extract_float(value)?;
-                let value_f32 = value_f64 as f32;
-                if value_f32.is_infinite() && !value_f64.is_infinite() {
+                if value_f64.is_finite() && value_f64.abs() > f64::from(f32::MAX) {
                     return Err(out_of_range(value, "float"));
                 }
-                buffer.prepend_slice(&value_f32.to_le_bytes());
+                buffer.prepend_slice(&(value_f64 as f32).to_le_bytes());
             }
             ScalarType::Double => {
                 let value = extract_float(value)?;
@@ -521,12 +527,20 @@ struct MessageSerializerInner {
     python_type: Py<PyType>,
     /// Per-field metadata and field serializers.
     fields: Box<[SerializerField]>,
-    /// Oneof attribute accessors for oneof validation.
-    oneofs: Box<[AttributeAccess]>,
-    /// Descriptor map of fields keyed by local name.
-    fields_by_name: Py<PyAny>,
+    /// Oneofs of the message, for oneof validation.
+    oneofs: Box<[OneofValidator]>,
     /// Cached constants/types used for Python interop.
     constants: Constants,
+}
+
+/// What is needed to check that a oneof slot holds one of the oneof's fields.
+struct OneofValidator {
+    /// Access for the oneof's attribute on the message.
+    attr: AttributeAccess,
+    /// The oneof's fields keyed by name.
+    fields_by_name: Py<PyAny>,
+    /// The oneof's qualified name, for error messages.
+    qualified_name: String,
 }
 
 #[derive(Clone)]
@@ -544,7 +558,6 @@ impl MessageSerializer {
         fields: &Vec<DescField>,
         constants: &Constants,
     ) -> PyResult<Self> {
-        let fields_by_name = message_desc.getattr(&constants.fields_by_name)?;
         let mut marshaler_fields = Vec::with_capacity(fields.len());
         for field in fields {
             let serializer = FieldSerializer::new(field);
@@ -564,25 +577,25 @@ impl MessageSerializer {
                 serializer,
             });
         }
-        let mut oneof_names = Vec::new();
-        for key in message_desc
+        let type_name = message_desc.getattr(&constants.type_name)?;
+        let type_name = type_name.cast::<PyString>()?.to_str()?;
+        let mut oneofs = Vec::new();
+        for (local_name, oneof_desc) in message_desc
             .getattr(&constants.oneofs_by_local_name)?
             .cast::<PyDict>()?
-            .keys()
-            .iter()
         {
-            oneof_names.push(AttributeAccess::new(
-                py,
-                python_type,
-                key.cast::<PyString>()?,
-            ));
+            let name = oneof_desc.getattr(&constants.name)?;
+            oneofs.push(OneofValidator {
+                attr: AttributeAccess::new(py, python_type, local_name.cast::<PyString>()?),
+                fields_by_name: oneof_desc.getattr(&constants.fields_by_name)?.unbind(),
+                qualified_name: format!("{type_name}.{}", name.cast::<PyString>()?.to_str()?),
+            });
         }
         Ok(Self {
             inner: Arc::new(MessageSerializerInner {
                 python_type: python_type.clone().unbind(),
                 fields: marshaler_fields.into_boxed_slice(),
-                oneofs: oneof_names.into_boxed_slice(),
-                fields_by_name: fields_by_name.clone().unbind(),
+                oneofs: oneofs.into_boxed_slice(),
                 constants: constants.clone(),
             }),
         })
@@ -725,26 +738,23 @@ impl MessageSerializer {
         py: Python<'_>,
         message: &Bound<'_, PyAny>,
     ) -> PyResult<()> {
-        for oneof_access in &self.inner.oneofs {
-            let oneof_any = oneof_access.get(py, message)?;
+        for validator in &self.inner.oneofs {
+            let oneof_any = validator.attr.get(py, message)?;
             if oneof_any.is_none() {
                 continue;
             }
             let Ok(oneof) = oneof_any.cast::<Oneof>() else {
                 return Err(PyTypeError::new_err(format!(
-                    "expected Oneof, got '{}'",
+                    "{}: expected Oneof, got {}",
+                    validator.qualified_name,
                     oneof_any.get_type()
                 )));
             };
-            if !self
-                .inner
-                .fields_by_name
-                .bind(py)
-                .contains(&oneof.get().field)?
-            {
+            let field = oneof.get().field.bind(py);
+            if !validator.fields_by_name.bind(py).contains(field)? {
                 return Err(PyValueError::new_err(format!(
-                    "unknown oneof field '{}'",
-                    oneof.get().field
+                    "{}: unknown oneof field '{field}'",
+                    validator.qualified_name,
                 )));
             }
         }
@@ -776,8 +786,14 @@ fn validate_is_int(value: &Bound<'_, PyAny>) -> PyResult<()> {
     Ok(())
 }
 
-/// Extracts a float field value, also accepting ints.
+/// Extracts a float field value, also accepting ints but not bools.
 fn extract_float(value: &Bound<'_, PyAny>) -> PyResult<f64> {
+    if value.is_instance_of::<PyBool>() {
+        return Err(PyTypeError::new_err(format!(
+            "expected float, got {}",
+            value.get_type()
+        )));
+    }
     value.extract::<f64>().map_err(|err| {
         if err.is_instance_of::<PyOverflowError>(value.py()) {
             PyValueError::new_err("int too large to convert to float")

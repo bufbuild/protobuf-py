@@ -36,6 +36,22 @@ impl BitSet {
         }
     }
 
+    /// Changes the storage to what `new` would use for `max_field_number`,
+    /// keeping the set bits. Used for bootstrap protos, which are created
+    /// before their maximum field number is known.
+    pub(crate) fn resize(&self, max_field_number: u32) {
+        let inner = &mut *self.inner.lock().unwrap();
+        if let BitSetInner::Set(set) = inner
+            && max_field_number < INLINE_BITS
+        {
+            let mut bits: BitArr!(for INLINE_BITS as usize) = BitArray::ZERO;
+            for &field_number in set.iter() {
+                bits.set(field_number as usize, true);
+            }
+            *inner = BitSetInner::Inline(bits);
+        }
+    }
+
     pub(crate) fn set(&self, field_number: u32, bit: bool) {
         let inner = &mut *self.inner.lock().unwrap();
         match inner {

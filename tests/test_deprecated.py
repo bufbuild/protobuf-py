@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import warnings
 
+import pytest
+
 from protobuf import Enum
 from tests.gen.deprecated_pb import (
     DeprecatedEnum,
@@ -27,6 +29,7 @@ from tests.gen.deprecated_pb import (
 )
 
 
+@pytest.mark.gencode_since("0.7.0")
 def test_deprecated_message() -> None:
     assert DeprecatedMessage.__dict__["__deprecated__"] == (
         "deprecated.DeprecatedMessage is deprecated."
@@ -37,6 +40,7 @@ def test_deprecated_message() -> None:
     assert not hasattr(MessageWithDeprecatedFields, "__deprecated__")
 
 
+@pytest.mark.gencode_since("0.7.0")
 def test_deprecated_enum() -> None:
     assert (
         DeprecatedEnum.__dict__["__deprecated__"]

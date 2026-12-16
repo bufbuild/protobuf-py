@@ -44,7 +44,7 @@ def hide_native_extension() -> None:
     if sys.modules.get("protobuf_ext") is not None:
         msg = "protobuf_ext was imported before it could be hidden"
         raise RuntimeError(msg)
-    sys.modules["protobuf_ext"] = None  # pyright: ignore[reportArgumentType]  # ty: ignore[invalid-assignment]
+    sys.modules["protobuf_ext"] = None  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
 
 
 def active_implementation() -> Implementation:

@@ -16,18 +16,6 @@
 
 from __future__ import annotations
 
-from protobuf._sanitization import (
-    escape_identifier,
-    escape_public_identifier,
-    python_keywords,
-)
-
-from ._file import File
-from ._ident import Ident, Module
-from ._run import run
-from ._schema import Schema
-from ._source_code_info import get_comments, get_package_comments, get_syntax_comments
-
 __all__ = [
     "File",
     "Ident",
@@ -41,3 +29,16 @@ __all__ = [
     "python_keywords",
     "run",
 ]
+
+
+from protobuf._sanitization import (
+    escape_identifier,
+    escape_public_identifier,
+    python_keywords,
+)
+
+from ._file import File
+from ._ident import Ident, Module
+from ._run import run
+from ._schema import Schema
+from ._source_code_info import get_comments, get_package_comments, get_syntax_comments

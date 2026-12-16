@@ -15,25 +15,6 @@
 
 from __future__ import annotations
 
-from .google.protobuf.any_pb import Any
-from .google.protobuf.descriptor_pb import FileDescriptorProto, FileDescriptorSet
-from .google.protobuf.duration_pb import Duration
-from .google.protobuf.empty_pb import Empty
-from .google.protobuf.field_mask_pb import FieldMask
-from .google.protobuf.struct_pb import ListValue, NullValue, Struct, Value
-from .google.protobuf.timestamp_pb import Timestamp
-from .google.protobuf.wrappers_pb import (
-    BoolValue,
-    BytesValue,
-    DoubleValue,
-    FloatValue,
-    Int32Value,
-    Int64Value,
-    StringValue,
-    UInt32Value,
-    UInt64Value,
-)
-
 __all__ = [
     "Any",
     "BoolValue",
@@ -56,3 +37,23 @@ __all__ = [
     "UInt64Value",
     "Value",
 ]
+
+
+from .google.protobuf.any_pb import Any
+from .google.protobuf.descriptor_pb import FileDescriptorProto, FileDescriptorSet
+from .google.protobuf.duration_pb import Duration
+from .google.protobuf.empty_pb import Empty
+from .google.protobuf.field_mask_pb import FieldMask
+from .google.protobuf.struct_pb import ListValue, NullValue, Struct, Value
+from .google.protobuf.timestamp_pb import Timestamp
+from .google.protobuf.wrappers_pb import (
+    BoolValue,
+    BytesValue,
+    DoubleValue,
+    FloatValue,
+    Int32Value,
+    Int64Value,
+    StringValue,
+    UInt32Value,
+    UInt64Value,
+)
