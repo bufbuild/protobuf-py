@@ -75,7 +75,7 @@ def test_unknown_fields_ignored() -> None:
 
 
 def test_merge_into_message_field_holding_other_type() -> None:
-    msg = Type(source_context=Empty())  # pyright: ignore[reportArgumentType]  # ty: ignore[invalid-argument-type]
+    msg = Type(source_context=Empty())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     with pytest.raises(ValueError, match="fileName"):
         merge_from_json(msg, '{"sourceContext": {"fileName": "hello world"}}')
     assert type(msg.source_context) is Empty

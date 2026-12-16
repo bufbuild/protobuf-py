@@ -13,13 +13,17 @@
 # limitations under the License.
 from __future__ import annotations
 
-from typing import Final, Generic, TypeVar, final
+from typing import Final, Generic, Literal, TypeVar, final
 
 from ._native_message import NativeOneofClass
 
 __all__ = ["Oneof"]
 
-C_co = TypeVar("C_co", bound=str, covariant=True)
+# Workaround mypy not correctly inferring literal types as str for the bound.
+# Union with empty literal does not change the effective type but allows users
+# to type-check with mypy and use Oneof.
+# https://github.com/python/mypy/issues/20516
+C_co = TypeVar("C_co", bound=str | Literal[""], covariant=True)  # noqa: PYI051
 V_co = TypeVar("V_co", covariant=True)
 
 

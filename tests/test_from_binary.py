@@ -537,7 +537,7 @@ class TestWireTypeMismatch:
 
 
 def test_merge_into_message_field_holding_other_type() -> None:
-    msg = Type(source_context=Empty())  # pyright: ignore[reportArgumentType]  # ty: ignore[invalid-argument-type]
+    msg = Type(source_context=Empty())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     payload = SourceContext(file_name="hello world").to_binary()
     merge_from_binary(msg, _wrap_length_delimited(5, payload))
     assert type(msg.source_context) is Empty

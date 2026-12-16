@@ -270,7 +270,7 @@ class Protoc:
                 tmp_path.parent.mkdir(parents=True, exist_ok=True)
                 tmp_path.write_text(content)
             out_path = tmp_dir_path.joinpath("desc.binpb")
-            compile_args = [
+            compile_args: list[str | Path] = [
                 *[f"--{arg}" for arg in args],
                 "--descriptor_set_out",
                 out_path,
