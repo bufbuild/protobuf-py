@@ -89,6 +89,22 @@ inventories = ["https://docs.python.org/3/objects.inv"]
 paths = ["src"]
 
 [project.plugins.mkdocstrings.handlers.python.options]
+# Descriptors are created by the runtime, so their constructors aren't
+# documented.
+extensions = [
+  { "scripts/griffe_extensions.py:HideConstructors" = { classes = [
+    "protobuf._descriptors.DescComments",
+    "protobuf._descriptors.DescEnum",
+    "protobuf._descriptors.DescEnumValue",
+    "protobuf._descriptors.DescExtension",
+    "protobuf._descriptors.DescField",
+    "protobuf._descriptors.DescFile",
+    "protobuf._descriptors.DescMessage",
+    "protobuf._descriptors.DescMethod",
+    "protobuf._descriptors.DescOneof",
+    "protobuf._descriptors.DescService",
+  ] } },
+]
 docstring_options = { ignore_init_summary = true }
 docstring_style = "google"
 # WKT classes inherit from both Message and a *Mixin class. We want mixin

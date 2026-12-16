@@ -164,6 +164,7 @@ def _find_comments(
         if location.has_field("trailing_comments")
         else None,
         source_path=source_path,
+        _internal_use_only=True,
     )
 
 
