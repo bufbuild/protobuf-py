@@ -27,7 +27,7 @@ use crate::{
 /// Messages match definitions on the Python Message class. By having priority
 /// in method resolution order, the accelerated definitions are used instead of
 /// pure Python.
-#[pyclass(subclass, frozen, weakref, module = "protobuf_ext")]
+#[pyclass(subclass, frozen, weakref, module = "protobuf_ext._protobuf_ext")]
 pub(super) struct NativeMessage {
     /// The marshaler for this message type. Unset for bootstrap protos until
     /// `_finish_boot` is called.
