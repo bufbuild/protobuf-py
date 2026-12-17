@@ -7,7 +7,8 @@ use pyo3::{
     exceptions::{PyOverflowError, PyTypeError, PyValueError},
     types::{
         PyAnyMethods as _, PyBool, PyByteArray, PyByteArrayMethods as _, PyDict,
-        PyDictMethods as _, PyInt, PyList, PyListMethods as _, PyString, PyStringMethods as _,
+        PyDictMethods as _, PyFloat, PyInt, PyList, PyListMethods as _, PyString,
+        PyStringMethods as _,
     },
 };
 
@@ -395,7 +396,15 @@ pub(crate) fn write_scalar_json<S: JsonSink>(
             if f.is_finite() && !(FLOAT32_MIN..=FLOAT32_MAX).contains(&f) {
                 return Err(out_of_range(value, "float"));
             }
-            write_double(value, f, sink)
+            // Print the shortest decimal for the 32-bit value, so a value read
+            // from the wire prints 1.1 rather than 1.100000023841858.
+            let shortest = shortest_float32(f);
+            if !f.is_finite() || shortest.to_bits() == f.to_bits() {
+                write_double(value, f, sink)
+            } else {
+                let shortest_value = PyFloat::new(value.py(), shortest).into_any();
+                write_double(&shortest_value, shortest, sink)
+            }
         }
         ScalarType::Double => {
             let f = require_float(value)?;
@@ -417,6 +426,22 @@ pub(crate) fn write_scalar_json<S: JsonSink>(
 /// Writes a double/float value: non-finite as `ProtoJSON` string literals, finite
 /// via the Python object's `repr` (matching `json.dumps`, and preserving
 /// int-valued doubles).
+/// Returns the shortest decimal that round-trips to the float32 rounding of
+/// `f`, as an `f64`, mirroring `shortest_float32` in `_to_json.py`.
+fn shortest_float32(f: f64) -> f64 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "rounding to float32 is the point"
+    )]
+    let n = f as f32;
+    if !n.is_finite() || n == 0.0 {
+        return f64::from(n);
+    }
+    // ryu prints the shortest digits that round-trip as an f32.
+    let mut buffer = ryu::Buffer::new();
+    buffer.format_finite(n).parse().unwrap_or(f64::from(n))
+}
+
 fn write_double<S: JsonSink>(value: &Bound<'_, PyAny>, f: f64, sink: &mut S) -> PyResult<()> {
     if f.is_nan() {
         sink.str("NaN")

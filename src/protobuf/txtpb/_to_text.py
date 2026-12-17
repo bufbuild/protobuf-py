@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import math
-import struct
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, assert_never
@@ -31,6 +30,7 @@ from protobuf._descriptors import (
     DescMessage,
     ScalarType,
 )
+from protobuf._to_json import shortest_float32
 from protobuf._wire import BinaryReader, WireType
 from protobuf._wire._binary_reader import DEPTH_LIMIT
 
@@ -445,26 +445,7 @@ def _float64_to_text(value: float) -> str:
 
 
 def _float32_to_text(value: float) -> str:
-    # Round to 32-bit precision first so an overflow becomes inf and the value
-    # is the true 32-bit value before we test it.
-    n = fround(value)
-    if math.isnan(n) or math.isinf(n) or n == 0:
-        return _float64_to_text(n)
-    # Find the shortest decimal that round-trips to the same float32, mirroring
-    # strconv.AppendFloat(n, 'g', -1, 32) in protobuf-go.
-    for precision in range(1, 10):
-        candidate = float(format(n, f".{precision}g"))
-        if fround(candidate) == n:
-            return _float64_to_text(candidate)
-    return _float64_to_text(n)
-
-
-def fround(value: float) -> float:
-    """Round a float to 32-bit precision, with out-of-range values becoming ±inf."""
-    try:
-        return struct.unpack("<f", struct.pack("<f", value))[0]
-    except OverflowError:
-        return math.inf if value > 0 else -math.inf
+    return _float64_to_text(shortest_float32(value))
 
 
 def _quote_string(value: str) -> str:

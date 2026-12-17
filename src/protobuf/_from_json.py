@@ -34,9 +34,8 @@ from ._descriptors import (
     ScalarType,
 )
 from ._oneof import Oneof
+from ._to_json import fround
 from ._validate import (
-    FLOAT32_MAX,
-    FLOAT32_MIN,
     INT32_MAX,
     INT32_MIN,
     INT64_MAX,
@@ -566,9 +565,12 @@ def _read_scalar(
             return json
         case ScalarType.FLOAT:
             v = _parse_float(desc, json)
-            if math.isfinite(v) and not FLOAT32_MIN <= v <= FLOAT32_MAX:
+            # Round to 32 bits like the binary and text parsers, so the
+            # shortest decimal JSON prints for a float32 parses back to it.
+            rounded = fround(v)
+            if math.isfinite(v) and math.isinf(rounded):
                 raise _field_error(desc, f"float value out of range: {v}")
-            return v
+            return rounded
         case ScalarType.DOUBLE:
             return _parse_float(desc, json)
         case ScalarType.STRING:

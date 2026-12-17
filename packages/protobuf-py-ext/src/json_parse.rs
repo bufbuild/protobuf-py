@@ -32,8 +32,6 @@ const JSON_VALUE_DEPTH_LIMIT: usize = 200;
 const INT32_MIN: i64 = -(1 << 31);
 const INT32_MAX: i64 = 1 << 31;
 const UINT32_MAX: i64 = 1 << 32;
-const FLOAT32_MAX: f64 = 3.402_823_466_385_288_6e38;
-const FLOAT32_MIN: f64 = -3.402_823_466_385_288_6e38;
 
 /// Options controlling JSON parsing.
 pub(crate) struct FromJsonOpts {
@@ -466,13 +464,20 @@ pub(crate) fn read_scalar<'py, R: JsonSource<'py>>(
         }
         ScalarType::Float => {
             let value = parse_float(ctx, src)?;
-            if value.is_finite() && !(FLOAT32_MIN..=FLOAT32_MAX).contains(&value) {
+            // Round to 32 bits like the binary parser, so the shortest decimal
+            // JSON prints for a float32 parses back to it.
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "rounding to float32 is the point"
+            )]
+            let rounded = value as f32;
+            if value.is_finite() && rounded.is_infinite() {
                 return Err(ctx.error(&format!(
                     "float value out of range: {}",
                     PyFloat::new(py, value).str()?
                 )));
             }
-            Ok(PyFloat::new(py, value).into_any())
+            Ok(PyFloat::new(py, f64::from(rounded)).into_any())
         }
         ScalarType::Double => Ok(PyFloat::new(py, parse_float(ctx, src)?).into_any()),
         ScalarType::String => Ok(read_string(ctx, src)?.into_any()),
