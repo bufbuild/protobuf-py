@@ -1174,7 +1174,7 @@ def test_to_json_cyclic_message() -> None:
 
 def test_from_json_subclass_new_returns_other_type() -> None:
     class SubMessage(Scalars):
-        def __new__(cls, *_args: object, **_kwargs: object) -> SubMessage:
+        def __new__(cls, *_args: object, **_kwargs: object) -> SubMessage:  # noqa: PYI034
             return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-return-type]
 
     # Unsupported, the result is unspecified.

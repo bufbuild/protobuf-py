@@ -552,7 +552,7 @@ def test_copy_message_subclass_new_returns_other_type(
     copy_func: Callable[[Any], Any],
 ) -> None:
     class SubMessage(MixedFieldsWithRequired):
-        def __new__(cls, *_args: object, **_kwargs: object) -> SubMessage:
+        def __new__(cls, *_args: object, **_kwargs: object) -> SubMessage:  # noqa: PYI034
             return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-return-type]
 
     msg = MixedFieldsWithRequired.__new__(SubMessage)
