@@ -17,7 +17,7 @@ import contextlib
 import json
 import math
 import re
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Self, cast
 
 import pytest
 
@@ -1174,8 +1174,8 @@ def test_to_json_cyclic_message() -> None:
 
 def test_from_json_subclass_new_returns_other_type() -> None:
     class SubMessage(Scalars):
-        def __new__(cls, *_args: object, **_kwargs: object) -> SubMessage:  # noqa: PYI034
-            return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-return-type]
+        def __new__(cls, *_args: object, **_kwargs: object) -> Self:
+            return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     # Unsupported, the result is unspecified.
     with contextlib.suppress(Exception):
@@ -1184,7 +1184,7 @@ def test_from_json_subclass_new_returns_other_type() -> None:
 
 def test_to_json_field_overriding_class() -> None:
     class ClaimsRecursive(Empty):
-        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]
 
     msg = Recursive(recursive=ClaimsRecursive())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     with pytest.raises(TypeError):

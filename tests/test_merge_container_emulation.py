@@ -311,8 +311,8 @@ def test_merge_from_cyclic_message(cyclic_target: bool) -> None:
 
 def test_merge_from_source_overriding_class() -> None:
     class ClaimsRecursive(Empty):
-        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]
 
     # Unsupported, the result is unspecified.
     with contextlib.suppress(Exception):
-        merge_from(Recursive(), ClaimsRecursive())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+        merge_from(Recursive(), ClaimsRecursive())  # type: ignore[arg-type]

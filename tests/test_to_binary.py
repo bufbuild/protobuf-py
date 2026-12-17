@@ -100,7 +100,7 @@ def test_float_signaling_nan_is_quiet() -> None:
 
 def test_to_binary_field_overriding_class() -> None:
     class ClaimsRecursive(Empty):
-        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]
 
     msg = Recursive(recursive=ClaimsRecursive())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     with pytest.raises(TypeError):

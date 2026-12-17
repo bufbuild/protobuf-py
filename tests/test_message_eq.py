@@ -160,7 +160,7 @@ def test_not_equal_nan(a: Message, b: Message) -> None:
 
 def test_eq_other_overriding_class() -> None:
     class ClaimsRecursive(Empty):
-        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]
 
     # Unsupported, the result is unspecified.
     with contextlib.suppress(Exception):

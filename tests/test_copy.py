@@ -17,7 +17,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import sys
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Self
 
 import pytest
 
@@ -552,8 +552,8 @@ def test_copy_message_subclass_new_returns_other_type(
     copy_func: Callable[[Any], Any],
 ) -> None:
     class SubMessage(MixedFieldsWithRequired):
-        def __new__(cls, *_args: object, **_kwargs: object) -> SubMessage:  # noqa: PYI034
-            return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-return-type]
+        def __new__(cls, *_args: object, **_kwargs: object) -> Self:
+            return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
 
     msg = MixedFieldsWithRequired.__new__(SubMessage)
     # Unsupported, the result is unspecified.
