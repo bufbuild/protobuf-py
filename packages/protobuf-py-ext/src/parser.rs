@@ -10,7 +10,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use buffa::encoding::{decode_varint, encode_varint, varint_len};
+use buffa::encoding::{decode_varint, encode_varint};
 use bytes::{Buf as _, Bytes, BytesMut, TryGetError};
 use pyo3::{
     Bound, IntoPyObjectExt as _, Py, PyAny, PyErr, PyResult, Python,
@@ -578,9 +578,8 @@ impl FieldParser {
                     buffer.split_to(len)
                 } else {
                     let mut checkpoint = buffer.clone();
-                    consume_group(tag, buffer)?;
-                    let end_tag = (tag & !0b111) | (WireType::EndGroup as u32);
-                    let field_len = checkpoint.len() - buffer.len() - varint_len(end_tag as u64);
+                    let end_tag_len = consume_group(tag, buffer)?;
+                    let field_len = checkpoint.len() - buffer.len() - end_tag_len;
                     checkpoint.split_to(field_len)
                 };
                 let mut marshaler = message_desc.get_marshaler(py)?;
@@ -857,9 +856,13 @@ fn check_buffer_remaining(buffer: &Bytes, needed: usize) -> PyResult<()> {
 }
 
 /// Consumes a group field without recursion so its payload can be parsed as a nested message.
-fn consume_group(tag: u32, buffer: &mut Bytes) -> PyResult<()> {
+///
+/// Returns the encoded length of the closing end-group tag, which may be
+/// non-minimally encoded.
+fn consume_group(tag: u32, buffer: &mut Bytes) -> PyResult<usize> {
     let mut groups = vec![tag >> 3];
     while buffer.has_remaining() {
+        let tag_start = buffer.remaining();
         let tag = decode_tag(buffer)?;
         let field_number = tag >> 3;
         let wire_type = WireType::from_tag(tag)?;
@@ -878,7 +881,7 @@ fn consume_group(tag: u32, buffer: &mut Bytes) -> PyResult<()> {
                 }
                 groups.pop();
                 if groups.is_empty() {
-                    return Ok(());
+                    return Ok(tag_start - buffer.remaining());
                 }
             }
             WireType::Varint => {
