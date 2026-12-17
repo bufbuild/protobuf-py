@@ -307,8 +307,6 @@ impl MessageMarshaler {
 /// Unlike `isinstance`, this ignores `__class__` and `__instancecheck__`
 /// overrides, which user code controls and so can't vouch for memory layout.
 pub(crate) fn has_layout_of(obj: &Bound<'_, PyAny>, ty: &Bound<'_, PyType>) -> bool {
-    // SAFETY - obj is a valid object and ty a valid type object.
-    unsafe {
-        pyo3::ffi::PyType_IsSubtype(pyo3::ffi::Py_TYPE(obj.as_ptr()), ty.as_type_ptr()) != 0
-    }
+    // SAFETY - both pointers are valid type objects.
+    unsafe { pyo3::ffi::PyType_IsSubtype(obj.get_type_ptr(), ty.as_type_ptr()) != 0 }
 }
