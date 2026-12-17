@@ -152,7 +152,7 @@ and other features introduced with minor version increases. Patch version increa
 
 Breaking changes generally consist of source-level changes to the public API such as method names and parameter names usable as
 keyword arguments. In practice, these are the changes that would break type-checking or lints for existing code.
-+Names starting with an underscore, including required constructor parameters, are private API and not covered by these guarantees.
+Names starting with an underscore, including required constructor parameters, are private API and not covered by these guarantees.
 
 Certain runtime behaviors are explicitly considered non-breaking. On a case-by-case basis, changes to them may be released in
 either major or minor versions.

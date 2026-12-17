@@ -100,7 +100,7 @@ impl NativeMessage {
     }
 
     #[classmethod]
-    #[pyo3(signature = (data, *, ignore_unknown_fields = false))]
+    #[pyo3(signature = (data, /, *, ignore_unknown_fields = false))]
     fn from_binary<'py>(
         cls: &Bound<'py, PyType>,
         py: Python<'py>,
@@ -146,7 +146,7 @@ impl NativeMessage {
     }
 
     #[classmethod]
-    #[pyo3(signature = (json, *, ignore_unknown_fields = false, registry = None))]
+    #[pyo3(signature = (json, /, *, ignore_unknown_fields = false, registry = None))]
     fn from_json<'py>(
         cls: &Bound<'py, PyType>,
         py: Python<'py>,
@@ -285,6 +285,7 @@ impl NativeMessage {
         NativeMessage::get_marshaler(slf)?.merge_from_binary(py, slf, data, ignore_unknown_fields)
     }
 
+    #[pyo3(signature = (_memo, /))]
     fn __deepcopy__<'py>(
         slf: &Bound<'py, Self>,
         py: Python<'py>,
@@ -450,18 +451,18 @@ impl NativeMessage {
     }
 
     #[pyo3(name = "_get_field_number_present")]
-    fn get_field_number_present(&self, field_number: u32) -> bool {
-        self.present.get(field_number)
+    fn get_field_number_present(&self, number: u32) -> bool {
+        self.present.get(number)
     }
 
     #[pyo3(name = "_set_field_number_present")]
-    fn set_field_number_present(&self, field_number: u32) {
-        self.present.set(field_number, true);
+    fn set_field_number_present(&self, number: u32) {
+        self.present.set(number, true);
     }
 
     #[pyo3(name = "_clear_field_number_present")]
-    fn clear_field_number_present(&self, field_number: u32) {
-        self.present.set(field_number, false);
+    fn clear_field_number_present(&self, number: u32) {
+        self.present.set(number, false);
     }
 
     /// Sets the marshaler and resizes the bitset of a bootstrap proto, so it

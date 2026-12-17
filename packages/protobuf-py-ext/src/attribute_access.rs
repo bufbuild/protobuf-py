@@ -154,6 +154,7 @@ impl AttributeAccess {
 /// niche API. So is this file - we end up needing it after implementing __setattr__ in native since the standard
 /// setattr would call into it leading to infinite recursion.
 #[pyfunction]
+#[pyo3(signature = (obj, name, value, /))]
 pub(crate) fn generic_setattr(
     obj: &Bound<'_, PyAny>,
     name: &Bound<'_, PyString>,

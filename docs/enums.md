@@ -13,7 +13,7 @@ user.phone_type == 1  # True
 ## Open and closed enums
 
 In proto3 and editions, enums are *open* by default: unknown integer values are accepted during parsing and preserved for round-tripping.
-Proto2 enums are *closed*: unknown values are rejected during parsing.
+Proto2 enums are *closed*: unknown values are treated the same as unknown fields during parsing.
 
 The `desc().open` attribute indicates which behavior applies:
 
