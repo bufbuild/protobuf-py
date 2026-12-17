@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import TYPE_CHECKING, Any, assert_never
 
 import pytest
@@ -542,3 +543,23 @@ def test_merge_into_message_field_holding_other_type() -> None:
     merge_from_binary(msg, _wrap_length_delimited(5, payload))
     assert type(msg.source_context) is Empty
     assert msg.source_context.to_binary() == payload
+
+
+def test_from_binary_subclass_new_returns_other_type() -> None:
+    class SubMessage(Scalars):
+        def __new__(cls, *_args: object, **_kwargs: object) -> SubMessage:
+            return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-return-type]
+
+    # Unsupported, the result is unspecified.
+    with contextlib.suppress(Exception):
+        SubMessage.from_binary(MSG_BYTES)
+
+
+def test_merge_from_binary_into_field_overriding_class() -> None:
+    class ClaimsRecursive(Empty):
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+
+    msg = Recursive(recursive=ClaimsRecursive())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    # Unsupported, the result is unspecified.
+    with contextlib.suppress(Exception):
+        merge_from_binary(msg, Recursive(recursive=Recursive()).to_binary())

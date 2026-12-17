@@ -13,6 +13,7 @@
 # limitations under the License.
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import re
@@ -27,7 +28,7 @@ from protobuf import (
     message_from_json_value,
     message_to_json_value,
 )
-from protobuf.wkt import Any as AnyMsg, Duration, ListValue, Struct, Timestamp
+from protobuf.wkt import Any as AnyMsg, Duration, Empty, ListValue, Struct, Timestamp
 
 from .gen.enums_pb import ClosedColor, Color, EnumMessage
 from .gen.json_enum_names_pb import JsonEnumNames, Season
@@ -1169,3 +1170,22 @@ def test_to_json_cyclic_message() -> None:
         match="exceeded maximum recursion depth 100 while serializing message",
     ):
         message_to_json_value(msg)
+
+
+def test_from_json_subclass_new_returns_other_type() -> None:
+    class SubMessage(Scalars):
+        def __new__(cls, *_args: object, **_kwargs: object) -> SubMessage:
+            return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-return-type]
+
+    # Unsupported, the result is unspecified.
+    with contextlib.suppress(Exception):
+        SubMessage.from_json("{}")
+
+
+def test_to_json_field_overriding_class() -> None:
+    class ClaimsRecursive(Empty):
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+
+    msg = Recursive(recursive=ClaimsRecursive())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    with pytest.raises(TypeError):
+        msg.to_json()

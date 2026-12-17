@@ -13,14 +13,16 @@
 # limitations under the License.
 from __future__ import annotations
 
+import contextlib
 import math
 import platform
 
 import pytest
 
 from protobuf import Message, Oneof
+from protobuf.wkt import Empty
 from tests.gen.lists_pb import Lists
-from tests.gen.messages_pb import ImplicitFields, MixedFields
+from tests.gen.messages_pb import ImplicitFields, MixedFields, Recursive
 from tests.gen.scalars_pb import Scalars
 
 
@@ -154,3 +156,12 @@ def test_eq_nan(a: Message, b: Message) -> None:
 def test_not_equal_nan(a: Message, b: Message) -> None:
     """Same as with built-in containers, different nan are not equal."""
     assert a != b
+
+
+def test_eq_other_overriding_class() -> None:
+    class ClaimsRecursive(Empty):
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+
+    # Unsupported, the result is unspecified.
+    with contextlib.suppress(Exception):
+        _ = Recursive() == ClaimsRecursive()

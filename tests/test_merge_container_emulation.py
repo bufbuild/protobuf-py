@@ -14,7 +14,8 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
+import contextlib
+from copy import copy, deepcopy
 from math import copysign
 from typing import Protocol, TypeVar
 
@@ -29,9 +30,10 @@ from protobuf import (
     merge_from_binary as do_merge_from_binary,
 )
 from protobuf._wire import BinaryWriter, WireType
+from protobuf.wkt import Empty
 from tests.gen.enums_pb import Color
 from tests.gen.example_pb import User
-from tests.gen.messages_pb import ImplicitFields, MixedFields
+from tests.gen.messages_pb import ImplicitFields, MixedFields, Recursive
 from tests.gen.scalars_pb import Scalars
 
 T = TypeVar("T", bound=Message)
@@ -275,3 +277,42 @@ def test_merge_from_not_a_message(source: object) -> None:
     with pytest.raises(TypeError):
         merge_from(msg, source)  # type: ignore[type-var]  # ty: ignore[invalid-argument-type]
     assert msg == MixedFields(explicit_field=1)
+
+
+def test_merge_from_self() -> None:
+    msg = MixedFields(explicit_field=1, repeated_field=["a"])
+    merge_from(msg, msg)
+    assert msg == MixedFields(explicit_field=1, repeated_field=["a", "a"])
+
+
+def test_merge_from_shallow_copy() -> None:
+    msg = MixedFields(message_field=MixedFields.Bar(value="x"))
+    merge_from(msg, copy(msg))
+    assert msg == MixedFields(message_field=MixedFields.Bar(value="x"))
+
+
+def test_merge_from_shared_nested_message() -> None:
+    shared = Recursive()
+    msg = Recursive(recursive=shared)
+    merge_from(msg, Recursive(recursive=shared))
+    assert msg.recursive is shared
+
+
+@pytest.mark.parametrize("cyclic_target", [False, True])
+def test_merge_from_cyclic_message(cyclic_target: bool) -> None:
+    source = Recursive()
+    source.recursive = source
+    msg = Recursive()
+    if cyclic_target:
+        msg.recursive = msg
+    with pytest.raises(RecursionError):
+        merge_from(msg, source)
+
+
+def test_merge_from_source_overriding_class() -> None:
+    class ClaimsRecursive(Empty):
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+
+    # Unsupported, the result is unspecified.
+    with contextlib.suppress(Exception):
+        merge_from(Recursive(), ClaimsRecursive())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]

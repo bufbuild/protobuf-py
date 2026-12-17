@@ -28,6 +28,7 @@ use crate::{
         DescEnum, DescField, DescFieldValue, DescMessage, DescSingleValue, FieldPresence,
         ScalarType, WireType,
     },
+    marshaler::has_layout_of,
     nativemessage::NativeMessage,
     oneof::Oneof,
 };
@@ -597,7 +598,7 @@ impl FieldParser {
                     // Assignment doesn't check message types, so the field may hold a
                     // different message type. Parse into it with its own marshaler,
                     // since the field's marshaler would use the wrong layout.
-                    if !existing.is_instance(marshaler.python_type.bind(py))? {
+                    if !has_layout_of(&existing, marshaler.python_type.bind(py)) {
                         own_marshaler = NativeMessage::get_marshaler(&existing)?;
                         marshaler = &own_marshaler;
                     }

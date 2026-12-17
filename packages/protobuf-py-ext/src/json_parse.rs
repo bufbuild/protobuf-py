@@ -20,7 +20,7 @@ use pyo3::{
 use crate::{
     descriptor::{DescEnum, DescFieldValue, ScalarType},
     json_source::{JiterSource, JsonKind, JsonSource, PyTreeSource},
-    marshaler::MessageMarshaler,
+    marshaler::{MessageMarshaler, has_layout_of},
     nativemessage::NativeMessage,
     oneof::Oneof,
     parser::{FieldParser, FieldParserValue, ParserFieldType},
@@ -272,7 +272,7 @@ fn read_singular<'py, R: JsonSource<'py>>(
                     // Assignment doesn't check message types, so the field may hold a
                     // different message type. Parse into it with its own marshaler,
                     // since the field's marshaler would use the wrong layout.
-                    if !value.is_instance(inner.python_type.bind(py))? {
+                    if !has_layout_of(&value, inner.python_type.bind(py)) {
                         own_marshaler = NativeMessage::get_marshaler(&value)?;
                         inner = &own_marshaler;
                     }

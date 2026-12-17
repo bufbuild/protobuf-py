@@ -26,6 +26,7 @@ use crate::{
         DescEnum, DescField, DescFieldValue, DescMessage, DescSingleValue, FieldPresence,
         ScalarType, WireType,
     },
+    marshaler::has_layout_of,
     nativemessage::NativeMessage,
     oneof::Oneof,
     reverse_buffer::ReverseBuffer,
@@ -626,7 +627,7 @@ impl MessageSerializer {
             ..opts
         };
 
-        if !message.is_instance(self.inner.python_type.bind(py))? {
+        if !has_layout_of(message, self.inner.python_type.bind(py)) {
             return Err(PyTypeError::new_err(format!(
                 "expected {}, got '{}'",
                 self.inner.python_type,
