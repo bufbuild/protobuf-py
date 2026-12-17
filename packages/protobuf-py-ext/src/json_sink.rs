@@ -151,16 +151,13 @@ impl JsonSink for StringSink {
     fn py_number(&mut self, value: &Bound<'_, PyAny>) -> PyResult<()> {
         if value.is_instance_of::<PyFloat>() {
             let float_value = value.extract::<f64>()?;
-            if let Some(text) = ryu_fixed_notation(float_value) {
-                self.before_value();
-                self.out.push_str(&text);
-                return Ok(());
-            }
+            self.before_value();
+            write_float(&mut self.out, float_value);
+            return Ok(());
         } else if let Ok(int_value) = value.extract::<i64>() {
             return self.i64(int_value);
         }
-        // Scientific-notation floating point, we use Python to reproduce
-        // the formatting exactly.
+        // An integer too large for any field. Left to Python to format.
         let repr = value.repr()?;
         self.before_value();
         self.out.push_str(repr.to_str()?);
@@ -178,23 +175,51 @@ impl JsonSink for StringSink {
     }
 }
 
-/// Returns `ryu`'s formatting of `f` only if it is byte-identical to `CPython`'s
-/// `repr(f)`. `CPython` uses fixed notation for `0.0` and `1e-4 <= |f| < 1e16`, and a
-/// fixed-notation shortest representation is canonical. When `ryu` chooses
-/// scientific notation (its threshold differs) or the value is outside the fixed
-/// range, returns `None`.
-fn ryu_fixed_notation(f: f64) -> Option<String> {
-    let abs = f.abs();
-    if f != 0.0 && !(1e-4..1e16).contains(&abs) {
-        return None;
-    }
+/// Writes a finite `f` exactly as `CPython`'s `float.__repr__(f)` formats it.
+///
+/// `ryu` writes the same shortest digits that round-trip, with two
+/// differences in notation.
+///
+/// - The exponent is written as `e16` and `e-7` where `CPython` writes a sign
+///   and at least two digits, `e+16` and `e-07`.
+/// - `1e-5 <= |f| < 1e-4` is written in fixed notation, `0.00001234`, where
+///   `CPython` writes `1.234e-05`.
+fn write_float(out: &mut String, f: f64) {
     let mut buffer = ryu::Buffer::new();
     let formatted = buffer.format_finite(f);
-    if formatted.bytes().any(|byte| byte == b'e' || byte == b'E') {
-        None
-    } else {
-        Some(formatted.to_owned())
+    if let Some((mantissa, exponent)) = formatted.split_once('e') {
+        let (sign, exponent) = match exponent.strip_prefix('-') {
+            Some(exponent) => ('-', exponent),
+            None => ('+', exponent),
+        };
+        out.push_str(mantissa);
+        out.push('e');
+        out.push(sign);
+        if exponent.len() < 2 {
+            out.push('0');
+        }
+        out.push_str(exponent);
+        return;
     }
+    if f != 0.0 && f.abs() < 1e-4 {
+        let (sign, unsigned) = match formatted.strip_prefix('-') {
+            Some(unsigned) => ("-", unsigned),
+            None => ("", formatted),
+        };
+        // Always matches, ryu uses scientific notation below 1e-5.
+        if let Some(digits) = unsigned.strip_prefix("0.0000") {
+            let (first, rest) = digits.split_at(1);
+            out.push_str(sign);
+            out.push_str(first);
+            if !rest.is_empty() {
+                out.push('.');
+                out.push_str(rest);
+            }
+            out.push_str("e-05");
+            return;
+        }
+    }
+    out.push_str(formatted);
 }
 
 /// A container being built by `PyValueSink`.

@@ -1092,6 +1092,24 @@ def _test_roundtrip(
         1.23e300,
         -4.5e-10,
         3.14159e-7,
+        # Either side of where notation changes
+        9999999999999998.0,
+        1.0000000000000002e16,
+        0.00010000000000000002,
+        9.999999999999999e-05,
+        -1.234e-05,
+        1.5e-05,
+        9.999999999999999e-06,
+        # Exponents of one, two and three digits
+        1.5e-7,
+        -1e22,
+        1e100,
+        2.5e-100,
+        # Smallest and largest
+        5e-324,
+        2.2250738585072014e-308,
+        1.7976931348623157e308,
+        -1.7976931348623157e308,
         # Ints assigned to a double field
         5,
         -3,
@@ -1104,6 +1122,16 @@ def test_double_json_matches_json_dumps(value: float) -> None:
     assert msg.to_json() == json.dumps(
         message_to_json_value(msg), separators=(",", ":"), ensure_ascii=False
     )
+
+
+@pytest.mark.parametrize("value", [1.5, 1e300, 1e-300])
+def test_double_json_ignores_subclass_repr(value: float) -> None:
+    class Float(float):
+        def __repr__(self) -> str:
+            return f"Float({float(self)!r})"
+
+    msg = Scalars(double_field=Float(value))
+    assert msg.to_json() == Scalars(double_field=value).to_json()
 
 
 def test_closed_enum_to_json() -> None:
