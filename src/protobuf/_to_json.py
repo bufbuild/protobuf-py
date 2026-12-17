@@ -94,7 +94,8 @@ def _scalar_to_json_value(scalar_type: ScalarType, value: Any) -> JsonPrimitive:
                 return "NaN"
             if math.isinf(value):
                 return "Infinity" if value > 0 else "-Infinity"
-            return value
+            # Also normalizes ints to floats.
+            return float(value)
         case ScalarType.BYTES:
             return b64encode(value).decode()
         case _:

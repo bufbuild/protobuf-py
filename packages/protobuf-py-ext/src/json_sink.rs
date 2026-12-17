@@ -1,13 +1,12 @@
 //! Output abstraction for JSON serialization, to output either to a string or
 //! Python object.
 
-use num_bigint::BigInt;
 use pyo3::{
     Bound, PyAny, PyResult, Python,
     exceptions::PyValueError,
     types::{
-        PyAnyMethods as _, PyBool, PyDict, PyDictMethods as _, PyFloat, PyInt, PyList,
-        PyListMethods as _, PyString, PyStringMethods as _,
+        PyBool, PyDict, PyDictMethods as _, PyFloat, PyInt, PyList, PyListMethods as _, PyString,
+        PyStringMethods as _,
     },
 };
 
@@ -31,8 +30,8 @@ pub(crate) trait JsonSink {
     fn bool(&mut self, value: bool) -> PyResult<()>;
     /// Emit a JSON integer value (value must be within 32-bit).
     fn i64(&mut self, value: i64) -> PyResult<()>;
-    /// Emit a JSON number from a Python object (int or float).
-    fn py_number(&mut self, value: &Bound<'_, PyAny>) -> PyResult<()>;
+    /// Emit a JSON number from a finite float.
+    fn f64(&mut self, value: f64) -> PyResult<()>;
     /// Emit a JSON string value.
     fn str(&mut self, value: &str) -> PyResult<()>;
     /// Emit a JSON string value from a Python string.
@@ -149,19 +148,9 @@ impl JsonSink for StringSink {
         Ok(())
     }
 
-    fn py_number(&mut self, value: &Bound<'_, PyAny>) -> PyResult<()> {
-        if value.is_instance_of::<PyFloat>() {
-            let float_value = value.extract::<f64>()?;
-            self.before_value();
-            write_float(&mut self.out, float_value);
-            return Ok(());
-        } else if let Ok(int_value) = value.extract::<i64>() {
-            return self.i64(int_value);
-        }
-        // An integer too large for an i64.
-        let digits = int_digits(value)?;
+    fn f64(&mut self, value: f64) -> PyResult<()> {
         self.before_value();
-        self.out.push_str(&digits);
+        write_float(&mut self.out, value);
         Ok(())
     }
 
@@ -174,11 +163,6 @@ impl JsonSink for StringSink {
     fn py_str(&mut self, value: &Bound<'_, PyString>) -> PyResult<()> {
         self.str(value.to_str()?)
     }
-}
-
-/// Returns the digits of an integer of any size.
-pub(crate) fn int_digits(value: &Bound<'_, PyAny>) -> PyResult<String> {
-    Ok(value.extract::<BigInt>()?.to_string())
 }
 
 /// Writes a finite `f` exactly as `CPython`'s `float.__repr__(f)` formats it.
@@ -329,9 +313,8 @@ impl JsonSink for PyValueSink<'_> {
         self.attach(&value)
     }
 
-    fn py_number(&mut self, value: &Bound<'_, PyAny>) -> PyResult<()> {
-        // Rebind to the sink's GIL lifetime.
-        let value = value.clone().unbind().into_bound(self.py);
+    fn f64(&mut self, value: f64) -> PyResult<()> {
+        let value = PyFloat::new(self.py, value);
         self.attach(&value)
     }
 

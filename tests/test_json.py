@@ -27,7 +27,7 @@ from protobuf import (
     message_from_json_value,
     message_to_json_value,
 )
-from protobuf.wkt import Any as AnyMsg, Duration, ListValue, Struct, Timestamp
+from protobuf.wkt import Any as AnyMsg, Duration, ListValue, Struct, Timestamp, Value
 
 from .gen.enums_pb import ClosedColor, Color, EnumMessage
 from .gen.json_enum_names_pb import JsonEnumNames, Season
@@ -1110,11 +1110,6 @@ def _test_roundtrip(
         2.2250738585072014e-308,
         1.7976931348623157e308,
         -1.7976931348623157e308,
-        # Ints assigned to a double field
-        5,
-        -3,
-        10**18,
-        10**30,
     ],
 )
 def test_double_json_matches_json_dumps(value: float) -> None:
@@ -1132,6 +1127,26 @@ def test_double_json_ignores_subclass_repr(value: float) -> None:
 
     msg = Scalars(double_field=Float(value))
     assert msg.to_json() == Scalars(double_field=value).to_json()
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (5, "5.0"),
+        (-3, "-3.0"),
+        (10**18, "1e+18"),
+        (10**30, "1e+30"),
+        # Not representable, rounds as it does in binary
+        (2**53 + 1, "9007199254740992.0"),
+    ],
+)
+def test_int_in_double_field_to_json(value: int, expected: str) -> None:
+    msg = Scalars(double_field=value)
+    assert msg.to_json() == f'{{"doubleField":{expected}}}'
+    json_value = message_to_json_value(msg)
+    assert isinstance(json_value, dict)
+    assert type(json_value["doubleField"]) is float
+    assert Value(kind=Oneof("number_value", value)).to_json() == expected
 
 
 class _Int(int):
@@ -1161,6 +1176,83 @@ class _Int(int):
 )
 def test_int_json_ignores_subclass_repr(create: Callable[[type[int]], Message]) -> None:
     assert create(_Int).to_json() == create(int).to_json()
+
+
+@pytest.mark.parametrize("value", [2**31, -(2**31) - 1, 2**70])
+def test_open_enum_out_of_range_to_json(value: int) -> None:
+    with pytest.raises(
+        ValueError, match=rf"value {value} out of range for enum .*Color"
+    ):
+        EnumMessage(color_field=cast("Any", value)).to_json()
+    with pytest.raises(ValueError, match="out of range for enum"):
+        EnumMessage(color_list=[cast("Any", value)]).to_json()
+    with pytest.raises(ValueError, match="out of range for enum"):
+        EnumMessage(string_to_color={"a": cast("Any", value)}).to_json()
+    with pytest.raises(ValueError, match=f"invalid enum value {value} for enum"):
+        EnumMessage(closed_color_field=cast("Any", value)).to_json()
+
+
+@pytest.mark.parametrize("value", [2**31 - 1, -(2**31)])
+def test_open_enum_unknown_to_json(value: int) -> None:
+    msg = EnumMessage(color_field=cast("Any", value))
+    assert msg.to_json() == f'{{"colorField":{value}}}'
+
+
+@pytest.mark.parametrize(
+    ("create", "error", "match"),
+    [
+        (lambda: Maps(int32_to_int32={2**31: 1}), ValueError, "out of range for int32"),
+        (
+            lambda: Maps(sint32_to_sint32={-(2**31) - 1: 1}),
+            ValueError,
+            "out of range for int32",
+        ),
+        (lambda: Maps(uint32_to_uint32={-1: 1}), ValueError, "out of range for uint32"),
+        (
+            lambda: Maps(fixed32_to_fixed32={2**32: 1}),
+            ValueError,
+            "out of range for uint32",
+        ),
+        (lambda: Maps(int64_to_int64={2**63: 1}), ValueError, "out of range for int64"),
+        (lambda: Maps(uint64_to_uint64={-1: 1}), ValueError, "out of range for uint64"),
+        (
+            lambda: Maps(uint64_to_uint64={2**64: 1}),
+            ValueError,
+            "out of range for uint64",
+        ),
+        (
+            lambda: Maps(int32_to_int32={cast("Any", True): 1}),
+            TypeError,
+            "expected int, got <class 'bool'>",
+        ),
+        (
+            lambda: Maps(int32_to_int32={cast("Any", "a"): 1}),
+            TypeError,
+            "expected int, got <class 'str'>",
+        ),
+        (
+            lambda: Maps(int64_to_int64={cast("Any", 1.5): 1}),
+            TypeError,
+            "expected int, got <class 'float'>",
+        ),
+        (
+            lambda: Maps(string_to_string={cast("Any", 1): "a"}),
+            TypeError,
+            "expected str, got <class 'int'>",
+        ),
+        (
+            lambda: Maps(bool_to_bool={cast("Any", 1): True}),
+            TypeError,
+            "expected bool, got <class 'int'>",
+        ),
+    ],
+)
+def test_invalid_map_key_to_json(
+    create: Callable[[], Maps], error: type[Exception], match: str
+) -> None:
+    msg = create()
+    with pytest.raises(error, match=match):
+        msg.to_json()
 
 
 def test_closed_enum_to_json() -> None:

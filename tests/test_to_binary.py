@@ -14,10 +14,12 @@
 from __future__ import annotations
 
 import struct
+from typing import Any, cast
 
 import pytest
 
 from .gen.delimited_encoding_pb import DelimitedEncoding
+from .gen.enums_pb import EnumMessage
 from .gen.maps_pb import Maps
 from .gen.messages_pb import Recursive
 from .gen.scalars_pb import Scalars
@@ -94,3 +96,16 @@ def test_float_signaling_nan_is_quiet() -> None:
     signaling_nan = struct.unpack("<d", struct.pack("<Q", 0x7FF4_0000_0000_0000))[0]
     msg = Scalars(float_field=signaling_nan)
     assert msg.to_binary() == b"\x15\x00\x00\xe0\x7f"
+
+
+@pytest.mark.parametrize("value", [2**31, -(2**31) - 1, 2**70])
+def test_enum_out_of_range(value: int) -> None:
+    match = rf"value {value} out of range for enum .*Color"
+    with pytest.raises(ValueError, match=match):
+        EnumMessage(color_field=cast("Any", value)).to_binary()
+    with pytest.raises(ValueError, match=match):
+        EnumMessage(color_list=[cast("Any", value)]).to_binary()
+    with pytest.raises(ValueError, match=match):
+        EnumMessage(string_to_color={"a": cast("Any", value)}).to_binary()
+    with pytest.raises(ValueError, match=f"invalid enum value {value} for enum"):
+        EnumMessage(closed_color_field=cast("Any", value)).to_binary()

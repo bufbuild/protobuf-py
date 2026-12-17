@@ -319,7 +319,14 @@ impl FieldSerializer {
                 }
                 let value = value.extract::<i32>().map_err(|err| {
                     if err.is_instance_of::<PyOverflowError>(py) {
-                        out_of_range(value, "enum")
+                        if e.open {
+                            out_of_range(value, &format!("enum {}", e.type_name))
+                        } else {
+                            PyValueError::new_err(format!(
+                                "invalid enum value {value} for enum '{}'",
+                                e.type_name
+                            ))
+                        }
                     } else {
                         err
                     }
