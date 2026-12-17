@@ -94,7 +94,7 @@ match msg.result:
         handle_error(e)
 ```
 
-**Enums** are `IntEnum` subclasses. Open enums (the default in editions and proto3) accept unknown integer values and preserve them for round-tripping, while closed enums (proto2 default) treat them as unknown values. Exactly matching enum value name prefixes are stripped automatically — `PHONE_TYPE_MOBILE` becomes `PhoneType.MOBILE`. Value names are left unstripped if they would match an existing enum value name or start with a digit. More complex schemes such as case-insensitive matching introduce design decisions like which item to select for stripping, which also need to be communicated to the user.
+**Enums** are `IntEnum` subclasses. Open enums (the default in editions and proto3) accept unknown integer values and preserve them for round-tripping, while closed enums (proto2 default) treat them as unknown field values. Exactly matching enum value name prefixes are stripped automatically — `PHONE_TYPE_MOBILE` becomes `PhoneType.MOBILE`. Value names are left unstripped if they would match an existing enum value name or start with a digit. More complex schemes such as case-insensitive matching introduce design decisions like which item to select for stripping, which also need to be communicated to the user.
 We elect for the simple scheme that matches usage which passes `buf lint`.
 
 In Python, `bool` is a subclass of `int` - this means it can be used anywhere it can be. Unfortunately, this means invocations like
