@@ -118,7 +118,7 @@ fn peek_to_kind(peek: Peek) -> JsonKind {
 
 /// Stands in for the integer `-0` in a materialized tree. A Python int can't be
 /// negative zero, but a float field must read `-0` as `-0.0`.
-#[pyclass(frozen, module = "protobuf_ext")]
+#[pyclass(frozen, module = "protobuf_ext._protobuf_ext")]
 pub(crate) struct NegativeZero;
 
 #[pymethods]

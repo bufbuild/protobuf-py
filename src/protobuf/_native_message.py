@@ -33,7 +33,7 @@ def _check_extension_version() -> None:
 
 
 try:
-    from protobuf_ext import (
+    from protobuf_ext._protobuf_ext import (
         NativeMessage,
         Oneof as NativeOneof,
         generic_setattr,
