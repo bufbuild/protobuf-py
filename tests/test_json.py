@@ -622,6 +622,8 @@ def test_from_json_enum_unknown_custom_json_name() -> None:
         ({"doubleField": ""}, ValueError, "invalid float/double value"),
         ({"doubleField": "\u0661.\u0665"}, ValueError, "invalid float/double value"),
         ({"floatField": "\uff11\uff12"}, ValueError, "invalid float/double value"),
+        ({"doubleField": "1_000"}, ValueError, "invalid float/double value"),
+        ({"doubleField": "1_0.5"}, ValueError, "invalid float/double value"),
         (
             {"doubleField": "-1.89769e+308"},
             ValueError,
@@ -631,6 +633,9 @@ def test_from_json_enum_unknown_custom_json_name() -> None:
         ({"int32Field": "abc"}, ValueError, "invalid integer value"),
         ({"int32Field": "\u0661\u0662\u0663"}, ValueError, "invalid integer value"),
         ({"int64Field": "\uff11\uff12\uff13"}, ValueError, "invalid integer value"),
+        ({"int32Field": "1_000"}, ValueError, "invalid integer value"),
+        ({"int64Field": "1_000"}, ValueError, "invalid integer value"),
+        ({"int64Field": "1_0.0"}, ValueError, "invalid integer value"),
         ({"int32Field": True}, ValueError, "unexpected json type"),
         ({"int32Field": {}}, ValueError, "unexpected json type"),
         ({"int32Field": []}, ValueError, "unexpected json type"),

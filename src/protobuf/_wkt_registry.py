@@ -55,13 +55,13 @@ _TS_MAX = datetime(9999, 12, 31, 23, 59, 59, tzinfo=UTC)
 # (accepts lowercase 't', space separator, offsets without colons, offset
 # minutes over 59, hour 24 as the next day's midnight).
 _TIMESTAMP_RE = re.compile(
-    r"^([0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-9]{2}:[0-9]{2})"
+    r"([0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-9]{2}:[0-9]{2})"
     r"(?:\.([0-9]{1,9}))?"
-    r"(Z|(?:[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))$"
+    r"(Z|(?:[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]))"
 )
 
 # The fractional part may be empty (`"5.s"`).
-_DURATION_RE = re.compile(r"^(-?[0-9]+)(?:\.([0-9]{0,9}))?s$")
+_DURATION_RE = re.compile(r"(-?[0-9]+)(?:\.([0-9]{0,9}))?s")
 
 
 def format_json_value(json: JsonValue) -> str:
@@ -129,7 +129,7 @@ class WktTimestamp:
         value = cast("Timestamp", msg)
         if not isinstance(json, str):
             raise decode_error(value._desc.type_name, json)
-        matches = _TIMESTAMP_RE.match(json)
+        matches = _TIMESTAMP_RE.fullmatch(json)
         if not matches:
             err = f"cannot decode {value._desc.type_name} from JSON: invalid RFC 3339 string"
             raise ValueError(err)
@@ -197,7 +197,7 @@ class WktDuration:
         value = cast("Duration", msg)
         if not isinstance(json, str):
             raise decode_error(value._desc.type_name, json)
-        duration_match = _DURATION_RE.match(json)
+        duration_match = _DURATION_RE.fullmatch(json)
         if not duration_match:
             raise decode_error(value._desc.type_name, json)
         seconds = int(duration_match[1])
