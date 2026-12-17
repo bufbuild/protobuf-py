@@ -23,7 +23,7 @@ use pyo3::{
 
 use crate::{
     attribute_access::AttributeAccess,
-    constants::Constants,
+    constants::{Constants, DEPTH_LIMIT},
     descriptor::{
         DescEnum, DescField, DescFieldValue, DescMessage, DescSingleValue, FieldPresence,
         ScalarType, WireType,
@@ -32,8 +32,6 @@ use crate::{
     nativemessage::NativeMessage,
     oneof::Oneof,
 };
-
-const DEPTH_LIMIT: usize = 100;
 
 #[derive(Clone, Copy)]
 pub(crate) struct FromBinaryOpts {

@@ -14,7 +14,7 @@ use crate::{
     attribute_access::generic_setattr,
     bitset::BitSet,
     buffer::Buffer,
-    constants::Constants,
+    constants::{Constants, DEPTH_LIMIT},
     json_parse::{FromJsonOpts, merge_from_json, read_message_from_tree},
     json_serialize::JsonOpts,
     json_sink::PyValueSink,
@@ -602,10 +602,6 @@ fn parse_json_into<'py>(
         )))
     }
 }
-
-/// The deepest nesting of messages that can be copied or merged, matching the
-/// limit for parsing and serializing them.
-const DEPTH_LIMIT: usize = 100;
 
 /// Raises if copying or merging a nested message exceeds the recursion limit,
 /// including when a message contains itself.

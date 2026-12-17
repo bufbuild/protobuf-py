@@ -18,6 +18,7 @@ use pyo3::{
 };
 
 use crate::{
+    constants::DEPTH_LIMIT,
     descriptor::{DescEnum, DescFieldValue, ScalarType},
     json_source::{JiterSource, JsonKind, JsonSource, PyTreeSource},
     marshaler::{MessageMarshaler, has_layout_of},
@@ -27,7 +28,6 @@ use crate::{
     wkt_registry::WktKind,
 };
 
-const DEPTH_LIMIT: usize = 100;
 const JSON_VALUE_DEPTH_LIMIT: usize = 200;
 const INT32_MIN: i64 = -(1 << 31);
 const INT32_MAX: i64 = 1 << 31;
