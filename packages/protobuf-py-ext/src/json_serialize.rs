@@ -14,7 +14,7 @@ use pyo3::{
 use crate::{
     attribute_access::AttributeAccess,
     descriptor::{DescEnum, DescFieldValue, DescMessage, DescSingleValue, ScalarType},
-    json_sink::{JsonSink, StringSink},
+    json_sink::{JsonSink, StringSink, int_digits},
     marshaler::MessageMarshaler,
     nativemessage::NativeMessage,
     serializer::{
@@ -439,6 +439,14 @@ fn write_map_key<S: JsonSink>(
         } else {
             "false"
         }),
+        _ if key.is_instance_of::<PyInt>() && !key.is_instance_of::<PyBool>() => {
+            if let Ok(key) = key.extract::<i64>() {
+                let mut buf = itoa::Buffer::new();
+                sink.key(buf.format(key))
+            } else {
+                sink.key(&int_digits(key)?)
+            }
+        }
         _ => sink.key(key.str()?.to_str()?),
     }
 }

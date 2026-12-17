@@ -16,6 +16,7 @@ buffa = { version = "0.9.2", features = ["json"] }
 bytes = "1.12.2"
 itoa = "1.0.19"
 jiter = { version = "0.19.0", features = ["num-bigint"] }
+num-bigint = "0.4.8"
 pyo3.workspace = true
 ryu = "1.0.23"
 

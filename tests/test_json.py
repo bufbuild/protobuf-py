@@ -1134,6 +1134,35 @@ def test_double_json_ignores_subclass_repr(value: float) -> None:
     assert msg.to_json() == Scalars(double_field=value).to_json()
 
 
+class _Int(int):
+    def __repr__(self) -> str:
+        return f"_Int({int(self)})"
+
+    __str__ = __repr__
+
+
+@pytest.mark.parametrize(
+    "create",
+    [
+        lambda i: Scalars(int32_field=i(5)),
+        lambda i: Scalars(int64_field=i(-5)),
+        lambda i: Scalars(uint64_field=i(2**64 - 1)),
+        lambda i: Scalars(double_field=i(5)),
+        lambda i: Scalars(double_field=i(10**30)),
+        lambda i: Scalars(float_field=i(10**30)),
+        lambda i: Lists(int64_list=[i(5)]),
+        lambda i: Maps(int32_to_int32={i(5): i(6)}),
+        lambda i: Maps(int64_to_int64={i(-5): i(6)}),
+        lambda i: Maps(uint64_to_uint64={i(2**64 - 1): i(6)}),
+        lambda i: Duration(seconds=i(5)),
+        lambda i: Duration(seconds=i(5), nanos=i(7)),
+        lambda i: Timestamp(seconds=i(5), nanos=i(7)),
+    ],
+)
+def test_int_json_ignores_subclass_repr(create: Callable[[type[int]], Message]) -> None:
+    assert create(_Int).to_json() == create(int).to_json()
+
+
 def test_closed_enum_to_json() -> None:
     msg = EnumMessage(closed_color_field=cast("Any", 99))
     with pytest.raises(ValueError, match="invalid enum value 99 for enum ClosedColor"):

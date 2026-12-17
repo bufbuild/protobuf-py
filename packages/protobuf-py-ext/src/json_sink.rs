@@ -1,6 +1,7 @@
 //! Output abstraction for JSON serialization, to output either to a string or
 //! Python object.
 
+use num_bigint::BigInt;
 use pyo3::{
     Bound, PyAny, PyResult, Python,
     exceptions::PyValueError,
@@ -157,10 +158,10 @@ impl JsonSink for StringSink {
         } else if let Ok(int_value) = value.extract::<i64>() {
             return self.i64(int_value);
         }
-        // An integer too large for any field. Left to Python to format.
-        let repr = value.repr()?;
+        // An integer too large for an i64.
+        let digits = int_digits(value)?;
         self.before_value();
-        self.out.push_str(repr.to_str()?);
+        self.out.push_str(&digits);
         Ok(())
     }
 
@@ -173,6 +174,11 @@ impl JsonSink for StringSink {
     fn py_str(&mut self, value: &Bound<'_, PyString>) -> PyResult<()> {
         self.str(value.to_str()?)
     }
+}
+
+/// Returns the digits of an integer of any size.
+pub(crate) fn int_digits(value: &Bound<'_, PyAny>) -> PyResult<String> {
+    Ok(value.extract::<BigInt>()?.to_string())
 }
 
 /// Writes a finite `f` exactly as `CPython`'s `float.__repr__(f)` formats it.

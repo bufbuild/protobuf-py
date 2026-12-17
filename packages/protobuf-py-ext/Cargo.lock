@@ -261,6 +261,7 @@ dependencies = [
  "bytes",
  "itoa",
  "jiter",
+ "num-bigint",
  "pyo3",
  "pyo3-build-config",
  "ryu",

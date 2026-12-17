@@ -180,13 +180,13 @@ class WktDuration:
             err = "duration seconds and nanos have different signs"
             raise ValueError(err)
         if value.nanos == 0:
-            return f"{value.seconds}s"
+            return f"{value.seconds:d}s"
         nanos_str = f"{abs(value.nanos):09d}"
         if nanos_str[3:] == "000000":
             nanos_str = nanos_str[:3]
         elif nanos_str[6:] == "000":
             nanos_str = nanos_str[:6]
-        text = f"{value.seconds}.{nanos_str}"
+        text = f"{value.seconds:d}.{nanos_str}"
         if value.nanos < 0 and value.seconds == 0:
             text = "-" + text
         return text + "s"
