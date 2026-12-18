@@ -127,7 +127,7 @@ def _generate_deprecated_aliases(f: File, desc: DescFile) -> None:
     symbols = list(_all_symbols_in_file(desc))
     has_deprecated_members = any(_has_deprecated_members(s) for s in symbols)
     if not has_deprecated_members and not any(
-        isinstance(s, DescMessage | DescEnum) and s.deprecated for s in symbols
+        isinstance(s, DescMessage | DescEnum) and _is_deprecated(s) for s in symbols
     ):
         return
     f.print(_DEPRECATED_ALIAS, " = ", _DEPRECATED)
@@ -364,15 +364,31 @@ def _generate_enum_docstring(f: File, enum: DescEnum) -> None:
     f.print()
 
 
+def _is_deprecated(desc: DescMessage | DescEnum) -> bool:
+    """Report whether desc is deprecated.
+
+    For top-level elements, we mark deprecated when the file is deprecated even if the symbol isnt.
+    We don't do the same for nested declarations since they would need to be accessed through the
+    deprecated parent.
+    """
+    return desc.deprecated or (desc.parent is None and desc.file.deprecated)
+
+
 def _generate_deprecated(f: File, desc: DescMessage | DescEnum) -> None:
     if desc.deprecated:
-        f.print(_deprecated_decorator(desc.type_name))
+        f.print(_deprecated_decorator(f"{desc.type_name} is deprecated."))
+    elif _is_deprecated(desc):
+        f.print(
+            _deprecated_decorator(
+                f"{desc.type_name} is in deprecated file {desc.file.name}."
+            )
+        )
 
 
-def _deprecated_decorator(name: str) -> list[object]:
+def _deprecated_decorator(message: str) -> list[object]:
     # category=None only marks the element for type checkers, without emitting
     # a DeprecationWarning at runtime.
-    return ["@", _DEPRECATED_ALIAS, '("', name, ' is deprecated.", category=None)']
+    return ["@", _DEPRECATED_ALIAS, '("', message, '", category=None)']
 
 
 def _generate_deprecated_property(
@@ -385,11 +401,11 @@ def _generate_deprecated_property(
     setter: bool,
 ) -> None:
     f.print("@", _PROPERTY_ALIAS)
-    f.print(_deprecated_decorator(full_name))
+    f.print(_deprecated_decorator(f"{full_name} is deprecated."))
     f.print("def ", name, "(", self_name, ") -> ", value_type, ": ...")
     if setter:
         f.print("@", name, ".setter")
-        f.print(_deprecated_decorator(full_name))
+        f.print(_deprecated_decorator(f"{full_name} is deprecated."))
         f.print("def ", name, "(", self_name, ", value: ", value_type, ") -> None: ...")
 
 

@@ -21,6 +21,7 @@ import warnings
 import pytest
 
 from protobuf import Enum
+from tests.gen.deprecated_file_pb import EnumInDeprecatedFile, MessageInDeprecatedFile
 from tests.gen.deprecated_pb import (
     DeprecatedEnum,
     DeprecatedMessage,
@@ -46,6 +47,20 @@ def test_deprecated_enum() -> None:
         DeprecatedEnum.__dict__["__deprecated__"]
         == "deprecated.DeprecatedEnum is deprecated."
     )
+
+
+@pytest.mark.gencode_since("0.8.0")
+def test_deprecated_file() -> None:
+    assert MessageInDeprecatedFile.__dict__["__deprecated__"] == (
+        "deprecated_file.MessageInDeprecatedFile is in deprecated file "
+        "deprecated_file.proto."
+    )
+    assert EnumInDeprecatedFile.__dict__["__deprecated__"] == (
+        "deprecated_file.EnumInDeprecatedFile is in deprecated file "
+        "deprecated_file.proto."
+    )
+    # A nested declaration is reached through its deprecated parent.
+    assert "__deprecated__" not in MessageInDeprecatedFile.NestedMessage.__dict__
 
 
 def test_deprecated_enum_value() -> None:
@@ -104,5 +119,7 @@ def test_no_runtime_warning() -> None:
         DeprecatedMessage.NestedDeprecatedMessage()
         MessageWithDeprecatedFields.NestedDeprecatedMessage()
         _ = EnumWithDeprecatedValue.OLD
+        MessageInDeprecatedFile(nested=MessageInDeprecatedFile.NestedMessage())
+        _ = EnumInDeprecatedFile.UNSPECIFIED
         parsed = MessageWithDeprecatedFields.from_binary(msg.to_binary())
     assert parsed == msg
