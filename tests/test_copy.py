@@ -387,13 +387,13 @@ def test_replace_with_none_clears_field() -> None:
         repeated_field=["a"],
         map_field={"a": 1},
     )
-    replaced = copy.replace(
+    replaced = copy.replace(  # type: ignore
         msg,
-        explicit_field=None,  # type: ignore
-        field_with_default=None,  # type: ignore
-        explicit_enum_field=None,  # type: ignore
-        repeated_field=None,  # type: ignore
-        map_field=None,  # type: ignore
+        explicit_field=None,
+        field_with_default=None,
+        explicit_enum_field=None,
+        repeated_field=None,
+        map_field=None,
     )
 
     for name in (
