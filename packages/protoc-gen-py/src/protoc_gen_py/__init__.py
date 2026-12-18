@@ -365,10 +365,11 @@ def _generate_enum_docstring(f: File, enum: DescEnum) -> None:
 
 
 def _is_deprecated(desc: DescMessage | DescEnum) -> bool:
-    """Report whether desc, or for a top-level declaration its file, is deprecated.
+    """Report whether desc is deprecated.
 
-    A nested declaration in a deprecated file is reached through its top-level
-    parent, so it isn't marked on its own.
+    For top-level elements, we mark deprecated when the file is deprecated even if the symbol isnt.
+    We don't do the same for nested declarations since they would need to be accessed through the
+    deprecated parent.
     """
     return desc.deprecated or (desc.parent is None and desc.file.deprecated)
 
