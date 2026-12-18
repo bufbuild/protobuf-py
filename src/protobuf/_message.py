@@ -354,8 +354,6 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
             The field value, or the default if unset. For message fields the
                 default is `None`; for scalars the zero value (`0`, `""`,
                 `False`, etc.); for repeated/map fields an empty `list`/`dict`.
-                If key is a oneof, returns a [`Oneof`][] if one of its fields is
-                set, `None` otherwise.
 
         Raises:
             KeyError: If the field does not exist on this message.
@@ -405,8 +403,7 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         Fields in a oneof can be set like regular fields, which resets siblings.
 
         Args:
-            key: A `DescField`, `UnknownField`, or `Extension`. If key is a oneof, a
-                [`Oneof`][] is accepted.
+            key: A `DescField`, `UnknownField`, or `Extension`.
             value: The value to assign.
 
         Raises:
@@ -456,12 +453,10 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         default value.
 
         Args:
-            key: A `DescField`, `UnknownField`, or `Extension`. If key is a oneof, a
-                [`Oneof`][] is accepted.
+            key: A `DescField`, `UnknownField`, or `Extension`.
 
         Returns:
-            `True` if the field is set or non-zero. If key is a oneof,
-                `True` if any of its fields is set.
+            `True` if the field is set or non-zero.
 
         Raises:
             KeyError: If the field does not exist on this message.

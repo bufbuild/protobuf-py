@@ -85,9 +85,6 @@ def read_scalar(scalar_type: ScalarType, reader: BinaryReader) -> Any:
     return reader_method(reader)
 
 
-# TODO delete this, and either:
-#  - call the method from to_binary once implemented
-#  - use a different representation for unknown fields
 def _encode_varint(value: int) -> bytes:
     """Encode an integer as a varint."""
     result = bytearray()
