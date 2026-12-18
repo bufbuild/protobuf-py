@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import struct
 import sys
 from base64 import b64encode
 from dataclasses import dataclass
@@ -93,11 +94,43 @@ def _scalar_to_json_value(scalar_type: ScalarType, value: Any) -> JsonPrimitive:
                 return "NaN"
             if math.isinf(value):
                 return "Infinity" if value > 0 else "-Infinity"
+            if scalar_type == ScalarType.FLOAT:
+                # Print the shortest decimal for the 32-bit value, so a value
+                # read from the wire prints 1.1 rather than 1.100000023841858.
+                shortest = shortest_float32(value)
+                if shortest != value:
+                    return shortest
             return value
         case ScalarType.BYTES:
             return b64encode(value).decode()
         case _:
             return value
+
+
+def shortest_float32(value: float) -> float:
+    """Return the shortest decimal that round-trips to value's float32 rounding.
+
+    The result is a float64, so printing it with repr yields that decimal.
+    Mirrors strconv.AppendFloat(n, 'g', -1, 32) in protobuf-go.
+    """
+    # Round to 32-bit precision first so an overflow becomes inf and the value
+    # is the true 32-bit value before we test it.
+    n = fround(value)
+    if math.isnan(n) or math.isinf(n) or n == 0:
+        return n
+    for precision in range(1, 10):
+        candidate = float(format(n, f".{precision}g"))
+        if fround(candidate) == n:
+            return candidate
+    return n
+
+
+def fround(value: float) -> float:
+    """Round a float to 32-bit precision, with out-of-range values becoming ±inf."""
+    try:
+        return struct.unpack("<f", struct.pack("<f", value))[0]
+    except OverflowError:
+        return math.inf if value > 0 else -math.inf
 
 
 def _enum_to_json_value(

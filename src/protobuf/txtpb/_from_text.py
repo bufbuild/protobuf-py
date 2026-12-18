@@ -33,9 +33,10 @@ from protobuf._descriptors import (
 )
 from protobuf._field_values import scalar_zero_value
 from protobuf._from_json import _read_int
+from protobuf._to_json import fround
 from protobuf._wire._binary_reader import DEPTH_LIMIT
 
-from ._to_text import fround, group_like_message
+from ._to_text import group_like_message
 
 if TYPE_CHECKING:
     from collections.abc import Callable
