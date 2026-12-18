@@ -532,7 +532,7 @@ impl WktValue {
                 if !number.is_finite() {
                     return Err(PyValueError::new_err("value cannot be NaN or Infinity"));
                 }
-                sink.py_number(kind_value)
+                sink.f64(number)
             }
             "string_value" => sink.py_str(kind_value.cast::<PyString>()?),
             "bool_value" => sink.bool(kind_value.extract::<bool>()?),
