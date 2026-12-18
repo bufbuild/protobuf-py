@@ -364,7 +364,12 @@ def test_duration_to_json_error(seconds: int, nanos: int, match: str) -> None:
 
 @pytest.mark.parametrize(
     ("json_str", "error_type"),
-    [("123", ValueError), ('"3.5"', ValueError), ('"315576000001s"', ValueError)],
+    [
+        ("123", ValueError),
+        ('"3.5"', ValueError),
+        ('"315576000001s"', ValueError),
+        ('"1s\\n"', ValueError),
+    ],
 )
 def test_duration_from_json_error(json_str: str, error_type: type[Exception]) -> None:
     with pytest.raises(error_type, match="cannot decode"):
@@ -415,6 +420,7 @@ def test_timestamp_to_json_error(seconds: int, nanos: int, match: str) -> None:
         ('"2025-01-01T00:00:00++1:00"', ValueError, "invalid RFC 3339"),
         ('"2025-01-01T00:00:00+01:+1"', ValueError, "invalid RFC 3339"),
         ('"1969-12-31T16:-0:01-08:00"', ValueError, "invalid RFC 3339"),
+        ('"1970-01-01T00:00:00Z\\n"', ValueError, "invalid RFC 3339"),
         ('"2025-01-01T-0:00:00Z"', ValueError, "invalid RFC 3339"),
         ('"2025-01-01T00:00:-0Z"', ValueError, "invalid RFC 3339"),
         ('"2025-01-01T00:00:00--0:00"', ValueError, "invalid RFC 3339"),

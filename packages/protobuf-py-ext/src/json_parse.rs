@@ -622,7 +622,7 @@ fn parse_int_string<'py>(
     text: &str,
     _int_type: ScalarType,
 ) -> PyResult<Bound<'py, PyAny>> {
-    if text.is_empty() || !text.is_ascii() || text.trim() != text {
+    if text.is_empty() || !text.is_ascii() || text.trim() != text || text.contains('_') {
         return Err(ctx.error(&format!("invalid integer value: {}", format_json_str(text))));
     }
     let int_type = py.get_type::<PyInt>();
