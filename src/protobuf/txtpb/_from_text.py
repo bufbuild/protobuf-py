@@ -38,7 +38,7 @@ from protobuf._wire._binary_reader import DEPTH_LIMIT
 from ._to_text import fround, group_like_message
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from protobuf._descriptors import DescOneof
     from protobuf._enum import Enum as ProtoEnum
@@ -117,7 +117,7 @@ def merge_from_text(
         registry=registry,
         ignore_unknown_fields=ignore_unknown_fields,
     )
-    _read_message_body(message, ctx, _TokenKind.EOF)
+    _read_fields(message, ctx, _TokenKind.EOF)
 
 
 class _ParseContext:
@@ -134,16 +134,6 @@ class _ParseContext:
         self.registry = registry
         self.ignore_unknown_fields = ignore_unknown_fields
         self.depth = 0
-
-
-def _read_message_body(msg: Message, ctx: _ParseContext, close: _TokenKind) -> None:
-    """Read a message body (its fields until `close`), guarding nesting depth."""
-    ctx.depth += 1
-    if ctx.depth > DEPTH_LIMIT:
-        msg_ = f"exceeded maximum recursion depth {DEPTH_LIMIT} while parsing message"
-        raise ValueError(msg_)
-    _read_fields(msg, ctx, close)
-    ctx.depth -= 1
 
 
 def _read_fields(msg: Message, ctx: _ParseContext, close: _TokenKind) -> None:
@@ -265,7 +255,9 @@ def _read_field_value(msg: Message, field: DescField, ctx: _ParseContext) -> Non
         case DescFieldValueList():
             _read_list_field(msg._get_member(field), field, field_value, ctx)
         case DescFieldValueMap():
-            _read_map_field(msg._get_member(field), field, field_value, ctx)
+            target = msg._get_member(field)
+            for _ in _bracketed_list(ctx):
+                _read_map_entry(target, field, field_value, ctx)
         case _:
             assert_never(field_value)
 
@@ -315,8 +307,14 @@ def _colon_optional(
 
 
 def _read_message_value(msg: Message, ctx: _ParseContext) -> None:
-    """Read a "{ ... }" or "< ... >" block into the given message."""
-    _read_message_body(msg, ctx, _read_message_open(ctx))
+    """Read a "{ ... }" or "< ... >" block into the given message, guarding nesting depth."""
+    close = _read_message_open(ctx)
+    ctx.depth += 1
+    if ctx.depth > DEPTH_LIMIT:
+        msg_ = f"exceeded maximum recursion depth {DEPTH_LIMIT} while parsing message"
+        raise ValueError(msg_)
+    _read_fields(msg, ctx, close)
+    ctx.depth -= 1
 
 
 def _read_message_open(ctx: _ParseContext) -> _TokenKind:
@@ -331,17 +329,22 @@ def _read_message_open(ctx: _ParseContext) -> _TokenKind:
             raise ValueError(msg)
 
 
-def _read_bracketed_list(ctx: _ParseContext, read_element: Callable[[], None]) -> None:
-    """Read a repeated value: either a single element, or a bracketed list "[e, e, ...]"."""
+def _bracketed_list(ctx: _ParseContext) -> Iterator[None]:
+    """Read a repeated value: either a single element, or a bracketed list "[e, e, ...]".
+
+    Yields once per element, which the caller reads. Reading in the caller
+    rather than a callback keeps nested messages from adding Python stack
+    frames, so the nesting limit is reached before the interpreter's.
+    """
     if ctx.reader.peek().kind != _TokenKind.LBRACKET:
-        read_element()
+        yield
         return
     ctx.reader.next()  # "["
     if ctx.reader.peek().kind == _TokenKind.RBRACKET:
         ctx.reader.next()
         return
     while True:
-        read_element()
+        yield
         sep = ctx.reader.next()
         if sep.kind == _TokenKind.RBRACKET:
             return
@@ -356,9 +359,8 @@ def _read_list_field(
     field_value: DescFieldValueList,
     ctx: _ParseContext,
 ) -> None:
-    _read_bracketed_list(
-        ctx, lambda: target.append(_read_list_item(field, field_value, ctx))
-    )
+    for _ in _bracketed_list(ctx):
+        target.append(_read_list_item(field, field_value, ctx))  # noqa: PERF401 # extend() with a generator adds a stack frame
 
 
 def _read_list_item(
@@ -380,15 +382,6 @@ def _read_list_item(
     return None
 
 
-def _read_map_field(
-    target: dict[Any, Any],
-    field: DescField,
-    field_value: DescFieldValueMap,
-    ctx: _ParseContext,
-) -> None:
-    _read_bracketed_list(ctx, lambda: _read_map_entry(target, field, field_value, ctx))
-
-
 def _read_map_entry(
     target: dict[Any, Any],
     field: DescField,
@@ -401,12 +394,6 @@ def _read_map_entry(
     duplicate "key" or "value" within one entry is an error; duplicate keys
     across separate entries are legal, with the last entry winning.
     """
-    ctx.depth += 1
-    if ctx.depth > DEPTH_LIMIT:
-        msg = (
-            f"exceeded maximum recursion depth {DEPTH_LIMIT} while parsing a map entry"
-        )
-        raise ValueError(msg)
     close = _read_message_open(ctx)
     key = scalar_zero_value(field_value.key)
     value = _map_value_zero(field_value)
@@ -441,7 +428,6 @@ def _read_map_entry(
             msg = f'unknown field "{name_tok.text}" in map entry'
             raise ValueError(msg)
         _consume_separator(ctx)
-    ctx.depth -= 1
     target[key] = value
 
 
@@ -665,7 +651,8 @@ def _concat_strings(first: _Token, ctx: _ParseContext) -> bytes:
 def _skip_field_value(ctx: _ParseContext) -> None:
     """Skip the value of a reserved field."""
     _consume_colon(ctx)
-    _read_bracketed_list(ctx, lambda: _skip_single_value(ctx))
+    for _ in _bracketed_list(ctx):
+        _skip_single_value(ctx)
 
 
 def _skip_single_value(ctx: _ParseContext) -> None:

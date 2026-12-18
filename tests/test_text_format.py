@@ -45,6 +45,7 @@ from .gen.extensions_proto2_pb import (
     ext_repeated_message_ext,
     ext_string_ext,
 )
+from .gen.messages_pb import Recursive
 
 
 class TestRoundTrip:
@@ -511,30 +512,57 @@ class TestFromTextErrors:
         with pytest.raises(ValueError):  # noqa: PT011
             message_from_text(Proto3, f"optional_string: '{bad}'")
 
-    def test_recursion_limit(self) -> None:
-        nested = "optional_int32: 1"
-        for _ in range(200):
-            nested = f"recursive_message {{ {nested} }}"
-        with pytest.raises(ValueError, match="recursion"):
-            message_from_text(Proto3, nested)
+    @pytest.mark.parametrize(
+        ("field", "open_", "close"),
+        [
+            pytest.param("recursive", "recursive { ", "} ", id="recursive field"),
+            pytest.param(
+                "repeated_recursive", "repeated_recursive { ", "} ", id="repeated field"
+            ),
+            pytest.param(
+                "map_recursive",
+                'map_recursive { key: "a" value { ',
+                "} } ",
+                id="map field",
+            ),
+        ],
+    )
+    def test_recursion_limit(self, field: str, open_: str, close: str) -> None:
+        # The top-level message is not counted, like binary and JSON.
+        msg = message_from_text(Recursive, open_ * 100 + close * 100)
+        assert msg == _nested_recursive(field, 100)
+        assert Recursive.from_binary(msg.to_binary()) == msg
+        with pytest.raises(
+            ValueError,
+            match="exceeded maximum recursion depth 100 while parsing message",
+        ):
+            message_from_text(Recursive, open_ * 101 + close * 101)
 
     def test_recursion_limit_reserved_skip(self) -> None:
         # A reserved field whose value is a deeply nested message must not
         # bypass the limit.
-        skip = "reserved_field { " + "a { " * 200
-        with pytest.raises(ValueError, match="recursion"):
-            message_from_text(Proto3, skip)
-
-    def test_recursion_limit_map_entry(self) -> None:
-        # Nesting through map entry values must not bypass the limit.
-        nested = "optional_int32: 1"
-        for _ in range(100):
-            nested = (
-                'map_string_nested_message { key: "k"'
-                f" value {{ corecursive {{ {nested} }} }} }}"
+        message_from_text(Proto3, "reserved_field " + "{ a " * 99 + "{}" + " }" * 99)
+        with pytest.raises(
+            ValueError,
+            match="exceeded maximum recursion depth 100 while skipping a reserved field",
+        ):
+            message_from_text(
+                Proto3, "reserved_field " + "{ a " * 100 + "{}" + " }" * 100
             )
-        with pytest.raises(ValueError, match="recursion"):
-            message_from_text(Proto3, nested)
+
+
+def _nested_recursive(field: str, depth: int) -> Recursive:
+    msg = Recursive()
+    for _ in range(depth):
+        child, msg = msg, Recursive()
+        match field:
+            case "recursive":
+                msg.recursive = child
+            case "repeated_recursive":
+                msg.repeated_recursive = [child]
+            case "map_recursive":
+                msg.map_recursive = {"a": child}
+    return msg
 
 
 class TestIgnoreUnknownFields:
@@ -735,11 +763,62 @@ class TestAny:
             )
 
 
-class TestLoneSurrogates:
-    def test_lone_surrogate(self) -> None:
-        msg = Proto3(optional_string="\ud800")
-        back = message_from_text(Proto3, message_to_text(msg))
-        assert back.optional_string == "�"
+class TestToTextValidation:
+    @pytest.mark.parametrize(
+        "msg",
+        [
+            pytest.param(Proto3(optional_string="a\ud800b"), id="singular"),
+            pytest.param(Proto3(repeated_string=["\udc00"]), id="repeated"),
+            pytest.param(Proto3(map_string_string={"\ud800": "a"}), id="map key"),
+            pytest.param(
+                Proto3(
+                    optional_nested_message=Proto3.NestedMessage(
+                        corecursive=Proto3(optional_string="\ud800")
+                    )
+                ),
+                id="nested",
+            ),
+        ],
+    )
+    def test_lone_surrogate(self, msg: Proto3) -> None:
+        with pytest.raises(UnicodeEncodeError):
+            msg.to_binary()
+        with pytest.raises(UnicodeEncodeError):
+            message_to_text(msg)
+
+    def test_out_of_range(self) -> None:
+        msg = Proto3()
+        msg.optional_int32 = 2**40
+        with pytest.raises(ValueError, match="out of range for int32"):
+            message_to_text(msg)
+
+    def test_wrong_type(self) -> None:
+        msg = Proto3()
+        msg.optional_int32 = "1"  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+        with pytest.raises(TypeError, match="expected int"):
+            message_to_text(msg)
+
+    def test_recursion_limit(self) -> None:
+        message_to_text(_nested_recursive("recursive", 100))
+        with pytest.raises(
+            RecursionError,
+            match="exceeded maximum recursion depth 100 while serializing message",
+        ):
+            message_to_text(_nested_recursive("recursive", 101))
+
+    def test_required_fields_not_validated(self) -> None:
+        msg = test_messages_proto2_pb.TestAllRequiredTypesProto2(
+            required_nested_message=test_messages_proto2_pb.TestAllRequiredTypesProto2.NestedMessage(),
+            recursive_message=test_messages_proto2_pb.TestAllRequiredTypesProto2(),
+        )
+        with pytest.raises(ValueError, match="required field not set"):
+            msg.to_binary()
+        text = message_to_text(msg)
+        assert text == "required_nested_message {}\nrecursive_message {}\n"
+        assert (
+            message_from_text(test_messages_proto2_pb.TestAllRequiredTypesProto2, text)
+            == msg
+        )
 
 
 class TestMergeFromText:
@@ -845,12 +924,6 @@ class TestPythonInput:
     )
     def test_bytes_input(self, text: bytes | bytearray) -> None:
         assert message_from_text(Proto3, text).optional_int32 == 1
-
-    def test_no_required_field_validation(self) -> None:
-        # Unlike to_binary and to_json, text serialization intentionally
-        # accepts a message with unset required fields, like protobuf-es.
-        msg = test_messages_proto2_pb.TestAllRequiredTypesProto2()
-        assert message_to_text(msg) == ""
 
     def test_multi_word_group_name(self) -> None:
         msg = Proto2(multiwordgroupfield=Proto2.MultiWordGroupField(group_int32=1))

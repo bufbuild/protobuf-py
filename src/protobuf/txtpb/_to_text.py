@@ -31,6 +31,7 @@ from protobuf._descriptors import (
     DescMessage,
     ScalarType,
 )
+from protobuf._validate import validate
 from protobuf._wire import BinaryReader, WireType
 from protobuf._wire._binary_reader import DEPTH_LIMIT
 
@@ -72,7 +73,13 @@ def message_to_text(
 
     Returns:
         The message in protobuf text format.
+
+    Raises:
+        ValueError: If a field holds an invalid value that cannot be serialized.
+        RecursionError: If messages are nested more than 100 levels
+            deep, including when a message contains itself.
     """
+    validate(message, ignore_required=True)
     return to_text(
         message,
         ToTextOptions(print_unknown_fields=print_unknown_fields, registry=registry),
@@ -143,8 +150,7 @@ def _write_message(writer: _TextWriter, message: Message, opts: ToTextOptions) -
     if _write_any(writer, message, opts):
         return
     for field in message._desc.fields:
-        # Unset fields are omitted, including unset required fields; like
-        # protobuf-go, we do not validate required fields when serializing.
+        # Unset fields are omitted, including unset required fields.
         if message._contains_member(field):
             _write_field(
                 writer,
@@ -473,15 +479,14 @@ def _quote_string(value: str) -> str:
     Uses the single escaping decision in _escape_code_point, so string fields,
     bytes fields, and unknown length-delimited rendering can never drift apart.
     Valid non-ASCII passes through as raw UTF-8; a lone surrogate (which cannot
-    be encoded as UTF-8) is substituted with U+FFFD.
+    be encoded as UTF-8) raises UnicodeEncodeError, like binary and JSON.
     """
     out = ['"']
     for ch in value:
         code = ord(ch)
         if 0xD800 <= code <= 0xDFFF:
-            out.append("�")
-        else:
-            out.append(_escape_code_point(code) or ch)
+            value.encode()
+        out.append(_escape_code_point(code) or ch)
     out.append('"')
     return "".join(out)
 
