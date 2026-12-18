@@ -251,11 +251,8 @@ impl WktAny {
             read_message(inner_marshaler, &inner_msg, &mut sub, opts, depth + 1)?;
         }
 
-        // Any.pack
-        let packed_url = format!("type.googleapis.com/{}", inner_marshaler.type_name);
         let packed_value = inner_marshaler.to_binary(py, &inner_msg, true)?;
-        self.type_url
-            .set(message.as_any(), &PyString::new(py, &packed_url).into_any())?;
+        self.type_url.set(message.as_any(), &type_url_py)?;
         self.value.set(message.as_any(), packed_value.as_any())?;
         Ok(())
     }
