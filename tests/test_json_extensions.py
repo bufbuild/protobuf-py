@@ -152,6 +152,20 @@ def test_not_in_registry() -> None:
     assert json.loads(json_str) == {}
 
 
+@pytest.mark.parametrize("message_type", [Proto2ExtMessage, User])
+def test_from_json_other_extendee(message_type: type[Message]) -> None:
+    # string_ext extends Proto2Extendee, so it is unknown to other messages.
+    json_str = '{"[proto2ext.string_ext]": "foo"}'
+    registry = Registry(ext_string_ext)
+    with pytest.raises(ValueError, match=r"key: '\[proto2ext.string_ext\]' is unknown"):
+        message_type.from_json(json_str, registry=registry)
+
+    msg = message_type.from_json(
+        json_str, registry=registry, ignore_unknown_fields=True
+    )
+    assert msg == message_type()
+
+
 def _test_roundtrip(
     message: Message,
     expected: Any,
