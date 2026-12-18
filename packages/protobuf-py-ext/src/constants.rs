@@ -6,6 +6,10 @@ use pyo3::{
     types::{PyAnyMethods as _, PyString, PyType},
 };
 
+/// The deepest nesting of messages that can be parsed, serialized, copied, or
+/// merged. Matches `DEPTH_LIMIT` in the Python implementation.
+pub(crate) const DEPTH_LIMIT: usize = 100;
+
 /// References to Python types.
 pub(crate) struct Types {
     /// The class `protobuf._descriptors.DescField`.

@@ -14,15 +14,16 @@
 from __future__ import annotations
 
 # ruff: noqa: PGH003 # copy.replace uses a blanket type: ignore that works for both pyright and ty
+import contextlib
 import copy
 import sys
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Self
 
 import pytest
 
 from protobuf import Oneof, merge_from
-from protobuf.wkt import FileDescriptorProto
-from tests.gen.messages_pb import MixedFieldsWithRequired
+from protobuf.wkt import Empty, FileDescriptorProto
+from tests.gen.messages_pb import MixedFieldsWithRequired, Recursive
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -537,3 +538,24 @@ def test_merge_into_bootstrap_message() -> None:
     before = proto.to_binary()
     merge_from(proto, FileDescriptorProto())
     assert proto.to_binary() == before
+
+
+def test_deepcopy_cyclic_message() -> None:
+    msg = Recursive()
+    msg.recursive = msg
+    with pytest.raises(RecursionError):
+        copy.deepcopy(msg)
+
+
+@pytest.mark.parametrize("copy_func", [copy.copy, copy.deepcopy])
+def test_copy_message_subclass_new_returns_other_type(
+    copy_func: Callable[[Any], Any],
+) -> None:
+    class SubMessage(MixedFieldsWithRequired):
+        def __new__(cls, *_args: object, **_kwargs: object) -> Self:
+            return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+    msg = MixedFieldsWithRequired.__new__(SubMessage)
+    # Unsupported, the result is unspecified.
+    with contextlib.suppress(Exception):
+        copy_func(msg)
