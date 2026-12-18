@@ -138,11 +138,8 @@ class WktTimestamp:
             frac = matches[2]
             nanos = int("1" + frac + "0" * (9 - len(frac))) - 1_000_000_000
         # Reconstruct without fractional seconds for datetime parsing.
-        # TODO: Remove this normalization when the Python floor is 3.11+.
-        # Python 3.10's datetime.fromisoformat does not accept a trailing "Z".
-        offset = "+00:00" if matches[3] == "Z" else matches[3]
         try:
-            dt = datetime.fromisoformat(matches[1] + offset)
+            dt = datetime.fromisoformat(matches[1] + matches[3])
         except ValueError:
             err = f"cannot decode {value._desc.type_name} from JSON: invalid RFC 3339 string"
             raise ValueError(err) from None
