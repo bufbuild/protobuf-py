@@ -267,6 +267,8 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         with the specified fields updated to new values. This method is designed
         to work with `copy.replace()` available in Python 3.13+.
 
+        A value of `None` resets the field to its default and clears its presence.
+
         Args:
             **kwargs: Field names and their new values.
 
@@ -285,7 +287,14 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         """
         # Create a shallow copy first
         new_instance = copy(self)
+        fields_by_local_name = self._desc._fields_by_local_name
         for key, value in kwargs.items():
+            if value is None and (field := fields_by_local_name.get(key)):
+                # Assign a fresh default rather than clearing in place, since
+                # the shallow copy shares lists and maps with the original.
+                object_setattr(new_instance, key, default_value(field.value))
+                new_instance._clear_field_number_present(field.number)
+                continue
             setattr(new_instance, key, value)
         return new_instance
 
