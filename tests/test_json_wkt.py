@@ -729,6 +729,21 @@ def test_any_from_json_negative_zero_int() -> None:
     assert type(msg.int32_field) is int
 
 
+@pytest.mark.parametrize(
+    "json_str",
+    [
+        '{"@type": "example.com/Scalars", "int32Field": 1}',
+        '{"@type": "example.com/google.protobuf.Int32Value", "value": 1}',
+        '{"@type": "Scalars", "int32Field": 1}',
+    ],
+)
+def test_any_from_json_preserves_type_url(json_str: str) -> None:
+    registry = Registry(Scalars, Int32Value)
+    any_msg = AnyMsg.from_json(json_str, registry=registry)
+    assert any_msg.type_url == json.loads(json_str)["@type"]
+    assert json.loads(any_msg.to_json(registry=registry)) == json.loads(json_str)
+
+
 def _test_roundtrip(message: Message, expected: Any) -> None:
     json_str = message.to_json()
     assert json.loads(json_str) == expected

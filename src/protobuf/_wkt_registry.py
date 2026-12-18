@@ -272,9 +272,8 @@ class WktAny:
             _read_message(message, json["value"], opts)
         else:
             _read_message(message, without_key(json, "@type"), opts)
-        any_ = Any.pack(message)
-        value.type_url = any_.type_url
-        value.value = any_.value
+        value.type_url = type_url
+        value.value = message.to_binary()
         return True
 
     def mixin(self) -> type | None:
