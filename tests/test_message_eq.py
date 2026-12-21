@@ -20,7 +20,7 @@ import platform
 import pytest
 
 from protobuf import Message, Oneof
-from protobuf.wkt import Empty
+from protobuf.wkt import Empty, Value
 from tests.gen.lists_pb import Lists
 from tests.gen.messages_pb import ImplicitFields, MixedFields, Recursive
 from tests.gen.scalars_pb import Scalars
@@ -135,6 +135,10 @@ def test_eq_not_hashable() -> None:
     [
         (Scalars(float_field=math.nan), Scalars(float_field=math.nan)),
         (Lists(float_list=[math.nan]), Lists(float_list=[math.nan])),
+        (
+            Value(kind=Oneof("number_value", math.nan)),
+            Value(kind=Oneof("number_value", math.nan)),
+        ),
     ],
 )
 def test_eq_nan(a: Message, b: Message) -> None:
@@ -151,6 +155,10 @@ def test_eq_nan(a: Message, b: Message) -> None:
     [
         (Scalars(float_field=float("nan")), Scalars(float_field=float("nan"))),
         (Lists(float_list=[float("nan")]), Lists(float_list=[float("nan")])),
+        (
+            Value(kind=Oneof("number_value", float("nan"))),
+            Value(kind=Oneof("number_value", float("nan"))),
+        ),
     ],
 )
 def test_not_equal_nan(a: Message, b: Message) -> None:

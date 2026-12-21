@@ -26,11 +26,12 @@ from protobuf import (
     DescFieldValueEnum,
     DescFieldValueScalar,
     Message,
+    Oneof,
     merge_from,
     merge_from_binary as do_merge_from_binary,
 )
 from protobuf._wire import BinaryWriter, WireType
-from protobuf.wkt import Empty
+from protobuf.wkt import Empty, Struct, Value
 from tests.gen.enums_pb import Color
 from tests.gen.example_pb import User
 from tests.gen.messages_pb import ImplicitFields, MixedFields, Recursive
@@ -184,6 +185,28 @@ def test_nested_message_merge_not_present(merge: MergeFunc) -> None:
     assert msg.message_field.value == "world"
     nested.value = "changed"
     assert msg.message_field.value == "world"
+
+
+@pytest.mark.parametrize("merge", MERGE)
+def test_oneof_message_merge(merge: MergeFunc) -> None:
+    msg = Value(kind=Oneof("struct_value", Struct(fields={"a": Value()})))
+    nested = Struct(fields={"b": Value()})
+    other = Value(kind=Oneof("struct_value", nested))
+
+    merge(msg, other)
+    nested.fields["c"] = Value()
+    assert msg == Value(
+        kind=Oneof("struct_value", Struct(fields={"a": Value(), "b": Value()}))
+    )
+
+
+@pytest.mark.parametrize("merge", MERGE)
+def test_oneof_other_field_overwrite(merge: MergeFunc) -> None:
+    msg = Value(kind=Oneof("struct_value", Struct(fields={"a": Value()})))
+    other = Value(kind=Oneof("number_value", 1.0))
+
+    merge(msg, other)
+    assert msg == Value(kind=Oneof("number_value", 1.0))
 
 
 @pytest.mark.parametrize("merge", MERGE)

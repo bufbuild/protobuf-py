@@ -317,7 +317,7 @@ impl NativeMessage {
             }
             let slf_value = member.attr.get(py, slf)?;
             let other_value = member.attr.get(py, other)?;
-            if !slf_value.is(&other_value) && !slf_value.eq(&other_value)? {
+            if !field_values_equal(&slf_value, &other_value)? {
                 return Ok(false);
             }
             // An implicit-presence float set to -0.0 is set, unlike 0.0, though
@@ -486,9 +486,30 @@ impl NativeMessage {
                 let target_value_any = member.attr.get(py, slf)?;
                 let target_value_dict = target_value_any.cast::<PyDict>()?;
                 deepcopy_dict(py, target_value_dict, source_value_dict, depth + 1)?;
-            } else if let Ok(oneof) = source_value.cast::<Oneof>() {
-                let value = deepcopy_oneof(py, oneof, depth + 1)?;
-                member.attr.set(slf, &value)?;
+            } else if let Ok(source_oneof) = source_value.cast::<Oneof>() {
+                let target_value = member.attr.get(py, slf)?;
+                let source_oneof_value = source_oneof.get().value.bind(py);
+                if let Ok(target_oneof) = target_value.cast::<Oneof>()
+                    && let Ok(source_message) = source_oneof_value.cast::<NativeMessage>()
+                    && let Ok(target_message) =
+                        target_oneof.get().value.bind(py).cast::<NativeMessage>()
+                    && target_oneof
+                        .get()
+                        .field
+                        .bind(py)
+                        .eq(source_oneof.get().field.bind(py))?
+                {
+                    NativeMessage::merge_from_at_depth(
+                        target_message,
+                        py,
+                        source_message,
+                        ignore_unknown_fields,
+                        depth + 1,
+                    )?;
+                } else {
+                    let value = deepcopy_oneof(py, source_oneof, depth + 1)?;
+                    member.attr.set(slf, &value)?;
+                }
             } else if member.field_number.is_some() || !scalar_is_zero_value(&source_value)? {
                 member.attr.set(slf, &source_value)?;
             }
@@ -647,6 +668,23 @@ fn deepcopy_dict(
         }
     }
     Ok(())
+}
+
+/// Whether two values of a member are equal. A value that is the same object
+/// is equal, as in containers, so the same NaN is equal to itself. That
+/// includes the values of a oneof, which `Oneof.__eq__` compares with `==`.
+fn field_values_equal(value: &Bound<'_, PyAny>, other: &Bound<'_, PyAny>) -> PyResult<bool> {
+    if value.is(other) {
+        return Ok(true);
+    }
+    if let (Ok(oneof), Ok(other_oneof)) = (value.cast::<Oneof>(), other.cast::<Oneof>()) {
+        let py = value.py();
+        let (oneof, other_oneof) = (oneof.get(), other_oneof.get());
+        let (value, other_value) = (oneof.value.bind(py), other_oneof.value.bind(py));
+        return Ok(oneof.field.bind(py).eq(other_oneof.field.bind(py))?
+            && (value.is(other_value) || value.eq(other_value)?));
+    }
+    value.eq(other)
 }
 
 /// Whether a scalar or enum value is the zero value of its type.
