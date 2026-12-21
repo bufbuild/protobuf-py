@@ -759,11 +759,8 @@ fn handle_unknown_key<'py, R: JsonSource<'py>>(
             let extendee_name = extendee.getattr(&marshaler.constants.type_name)?;
             let extendee_name = extendee_name.cast::<PyString>()?.to_str()?;
             if extendee_name == &*marshaler.type_name {
-                read_extension(marshaler, message, &extension, src, opts, depth)?;
-            } else {
-                src.skip()?;
+                return read_extension(marshaler, message, &extension, src, opts, depth);
             }
-            return Ok(());
         }
     }
     if opts.ignore_unknown_fields {

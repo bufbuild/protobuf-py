@@ -252,24 +252,19 @@ def _read_message_inner(msg: Message, json: JsonValue, opts: FromJsonOptions) ->
                 _reset_duplicate_field(msg, field)
             seen.add(field)
             _read_field(msg, field, value, opts)
+        elif (
+            key.startswith("[")
+            and key.endswith("]")
+            and opts.registry
+            and (extension := opts.registry.extension(key[1:-1]))
+            and extension.extendee.type_name == desc.type_name
+        ):
+            _read_extension(msg, extension, value, opts)
+        elif opts.ignore_unknown_fields:
+            _check_skipped_depth(value, opts)
         else:
-            extension = None
-            if (
-                key.startswith("[")
-                and key.endswith("]")
-                and opts.registry
-                and (extension := opts.registry.extension(key[1:-1]))
-                and extension.extendee.type_name == desc.type_name
-            ):
-                _read_extension(msg, extension, value, opts)
-            elif extension or opts.ignore_unknown_fields:
-                # An unknown field, or an extension of another message.
-                _check_skipped_depth(value, opts)
-            else:
-                err = (
-                    f"cannot decode {desc.type_name} from JSON: key: '{key}' is unknown"
-                )
-                raise ValueError(err)
+            err = f"cannot decode {desc.type_name} from JSON: key: '{key}' is unknown"
+            raise ValueError(err)
 
 
 # The native extension's parser fails when a skipped value has anything,

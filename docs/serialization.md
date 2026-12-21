@@ -90,6 +90,7 @@ user.to_json(registry=registry)
 ```
 
 `ignore_unknown_fields` on `from_json`: by default, JSON keys that don't correspond to a known field raise an error.
+This includes an extension key (`[pkg.extension_name]`) that is not in the registry or that extends a different message.
 Set this to `True` to silently skip them:
 
 ```python
