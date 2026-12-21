@@ -828,6 +828,9 @@ def message_from_json_value(
 
     See [`message_to_json_value`][] for the inverse operation.
 
+    Thread safety:
+        The data must not be concurrently mutated during this operation.
+
     Examples:
         ```python
         # For example, a request to a task runner
