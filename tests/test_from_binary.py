@@ -375,6 +375,29 @@ def test_unknown_skipped_group_exceeds_recursion_limit() -> None:
         Recursive.from_binary(data)
 
 
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        # singular { value: 5 } with end tag 0x14 encoded as 0x94 0x00.
+        pytest.param(
+            b"\x13\x08\x05\x94\x00",
+            DelimitedEncoding(singular=DelimitedEncoding.Msg(value=5)),
+            id="outer",
+        ),
+        # singular { child { value: 7 } } with both end tags overlong.
+        pytest.param(
+            b"\x13\x13\x08\x07\x94\x00\x94\x00",
+            DelimitedEncoding(
+                singular=DelimitedEncoding.Msg(child=DelimitedEncoding.Msg(value=7))
+            ),
+            id="nested",
+        ),
+    ],
+)
+def test_known_group_overlong_end_tag(data: bytes, expected: DelimitedEncoding) -> None:
+    assert DelimitedEncoding.from_binary(data) == expected
+
+
 def test_float_signaling_nan_is_quiet() -> None:
     # float_field set to the signaling NaN 0x7fa12345.
     msg = Scalars.from_binary(b"\x15\x45\x23\xa1\x7f")
