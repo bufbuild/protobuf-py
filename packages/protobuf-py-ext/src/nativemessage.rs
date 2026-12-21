@@ -487,8 +487,6 @@ impl NativeMessage {
                 let target_value_dict = target_value_any.cast::<PyDict>()?;
                 deepcopy_dict(py, target_value_dict, source_value_dict, depth + 1)?;
             } else if let Ok(source_oneof) = source_value.cast::<Oneof>() {
-                // A message in the oneof field that is set in the target is
-                // merged into, like a message field.
                 let target_value = member.attr.get(py, slf)?;
                 let source_oneof_value = source_oneof.get().value.bind(py);
                 if let Ok(target_oneof) = target_value.cast::<Oneof>()
