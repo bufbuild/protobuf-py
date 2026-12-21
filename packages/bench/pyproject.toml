@@ -3,14 +3,14 @@ name = "protobuf-py-bench"
 version = "0.0.1"
 requires-python = ">=3.11"
 dependencies = [
-  "PyYAML==6.0.4",
+  "PyYAML==6.0.5",
   "buf-bin==1.76.0",
   "fix-protobuf-imports==0.1.7",
-  "protobuf==7.37.0",
+  "protobuf==7.37.1",
 ]
 
 [build-system]
-requires = ["uv_build>=0.13,<0.14"]
+requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
 
 [tool.pytest]
