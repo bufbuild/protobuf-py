@@ -3,11 +3,11 @@ use std::{collections::HashMap, ops::Deref, sync::Arc};
 use bytes::Bytes;
 use pyo3::{
     Bound, Py, PyAny, PyResult, Python,
-    exceptions::PyKeyError,
+    exceptions::{PyKeyError, PyTypeError},
     pyclass,
     types::{
         PyAnyMethods as _, PyBytes, PyDict, PyDictMethods as _, PyList, PyStringMethods as _,
-        PyType,
+        PyType, PyTypeMethods as _,
     },
 };
 
@@ -258,10 +258,19 @@ impl MessageMarshaler {
         &self,
         python_type: &Bound<'py, PyType>,
     ) -> PyResult<Bound<'py, NativeMessage>> {
-        let message = python_type
-            .call_method1(&self.constants.dunder_new, (python_type,))?
-            .cast_into::<NativeMessage>()?;
-        Ok(message)
+        let message = python_type.call_method1(&self.constants.dunder_new, (python_type,))?;
+        // A subclass can override __new__ to return anything. Slots are
+        // accessed by offset so it must have this marshaler's layout.
+        if !has_layout_of(&message, self.python_type.bind(message.py())) {
+            return Err(PyTypeError::new_err(format!(
+                "{}.__new__() returned {}, expected an instance of {}",
+                python_type.qualname()?,
+                message.get_type(),
+                self.python_type.bind(message.py()).qualname()?,
+            )));
+        }
+        // SAFETY - python_type is always a NativeMessage subclass.
+        Ok(unsafe { message.cast_into_unchecked::<NativeMessage>() })
     }
 
     pub(super) fn new_empty_message<'py>(
@@ -290,4 +299,14 @@ impl MessageMarshaler {
         }
         Ok(())
     }
+}
+
+/// Whether the concrete type of `obj` is `ty` or derives from it, meaning
+/// slot offsets computed for `ty` are valid for `obj`.
+///
+/// Unlike `isinstance`, this ignores `__class__` and `__instancecheck__`
+/// overrides, which user code controls and so can't vouch for memory layout.
+pub(crate) fn has_layout_of(obj: &Bound<'_, PyAny>, ty: &Bound<'_, PyType>) -> bool {
+    // SAFETY - both pointers are valid type objects.
+    unsafe { pyo3::ffi::PyType_IsSubtype(obj.get_type_ptr(), ty.as_type_ptr()) != 0 }
 }

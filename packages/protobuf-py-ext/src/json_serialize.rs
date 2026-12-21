@@ -15,7 +15,7 @@ use crate::{
     attribute_access::AttributeAccess,
     descriptor::{DescEnum, DescFieldValue, DescMessage, DescSingleValue, ScalarType},
     json_sink::{JsonSink, StringSink},
-    marshaler::MessageMarshaler,
+    marshaler::{MessageMarshaler, has_layout_of},
     nativemessage::NativeMessage,
     serializer::{
         FieldSerializer, FieldSerializerType, FieldSerializerValue, MessageSerializer,
@@ -295,7 +295,7 @@ pub(crate) fn write_message_json<S: JsonSink>(
     depth: usize,
 ) -> PyResult<()> {
     let expected_type = message_desc.get_python_type(py);
-    if !value.is_instance(expected_type)? {
+    if !has_layout_of(value, expected_type) {
         return Err(PyTypeError::new_err(format!(
             "expected '{}', got {}",
             message_desc.get_marshaler(py)?.type_name,
