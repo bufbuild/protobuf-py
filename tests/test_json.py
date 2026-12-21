@@ -1100,6 +1100,14 @@ def _test_roundtrip(
         -1.234e-05,
         1.5e-05,
         9.999999999999999e-06,
+        # Either side of where an exponent needs a leading zero
+        9.999999999999999e-10,
+        1e-09,
+        1.0000000000000003e-09,
+        # Either side of the largest integer every smaller one is a double of
+        9007199254740991.0,
+        9007199254740992.0,
+        9007199254740994.0,
         # Exponents of one, two and three digits
         1.5e-7,
         -1e22,

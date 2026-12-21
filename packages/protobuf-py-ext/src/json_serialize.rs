@@ -44,9 +44,11 @@ impl MessageMarshaler {
         message: &Bound<'_, NativeMessage>,
         opts: &JsonOpts,
     ) -> PyResult<Py<PyString>> {
-        let mut sink = StringSink::new();
+        let mut out = Vec::new();
+        let mut sink = StringSink::new(&mut out);
         self.write_json(py, message, &mut sink, opts, 0)?;
-        Ok(PyString::new(py, &sink.finish()).unbind())
+        sink.finish();
+        Ok(PyString::from_bytes(py, &out)?.unbind())
     }
 
     /// Writes a message as JSON.

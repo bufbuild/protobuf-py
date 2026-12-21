@@ -1,9 +1,12 @@
 //! Output abstraction for JSON serialization, to output either to a string or
 //! Python object.
 
+use std::collections::TryReserveError;
+
+use jiter::JsonWriter;
 use pyo3::{
-    Bound, PyAny, PyResult, Python,
-    exceptions::PyValueError,
+    Bound, PyAny, PyErr, PyResult, Python,
+    exceptions::{PyMemoryError, PyValueError},
     types::{
         PyBool, PyDict, PyDictMethods as _, PyFloat, PyInt, PyList, PyListMethods as _, PyString,
         PyStringMethods as _,
@@ -38,91 +41,50 @@ pub(crate) trait JsonSink {
     fn py_str(&mut self, value: &Bound<'_, PyString>) -> PyResult<()>;
 }
 
-/// A container frame tracking whether the next element needs a leading comma.
-struct Frame {
-    /// Whether this container is an array (values self-separate) vs an object
-    /// (keys handle separation).
-    array: bool,
-    /// Whether the container is still empty.
-    empty: bool,
+/// A `JsonSink` that writes compact JSON to a byte buffer. Strings are written
+/// as `json.dumps(s, ensure_ascii=False)` does.
+pub(crate) struct StringSink<'a> {
+    writer: JsonWriter<'a>,
+    /// Holds a float that `JsonWriter` would write differently from `CPython`.
+    float_buf: String,
 }
 
-/// A `JsonSink` that builds a compact JSON string.
-pub(crate) struct StringSink {
-    out: String,
-    stack: Vec<Frame>,
-}
-
-impl StringSink {
-    pub(crate) fn new() -> Self {
+impl<'a> StringSink<'a> {
+    pub(crate) fn new(out: &'a mut Vec<u8>) -> Self {
         Self {
-            out: String::new(),
-            stack: Vec::new(),
+            writer: JsonWriter::new(out),
+            float_buf: String::new(),
         }
     }
 
-    pub(crate) fn finish(self) -> String {
-        self.out
-    }
-
-    /// Emits a separator before a value if the enclosing container is an array
-    /// and already has an element. Object values follow a key that already
-    /// wrote the separator and colon, so no-op there.
-    fn before_value(&mut self) {
-        if let Some(frame) = self.stack.last_mut()
-            && frame.array
-        {
-            if !frame.empty {
-                self.out.push(',');
-            }
-            frame.empty = false;
-        }
+    pub(crate) fn finish(self) {
+        self.writer.finish();
     }
 }
 
-impl JsonSink for StringSink {
+fn buffer_error(_: TryReserveError) -> PyErr {
+    PyMemoryError::new_err(())
+}
+
+impl JsonSink for StringSink<'_> {
     fn begin_object(&mut self) -> PyResult<()> {
-        self.before_value();
-        self.out.push('{');
-        self.stack.push(Frame {
-            array: false,
-            empty: true,
-        });
-        Ok(())
+        self.writer.start_object().map_err(buffer_error)
     }
 
     fn end_object(&mut self) -> PyResult<()> {
-        self.stack.pop();
-        self.out.push('}');
-        Ok(())
+        self.writer.end_object().map_err(buffer_error)
     }
 
     fn begin_array(&mut self) -> PyResult<()> {
-        self.before_value();
-        self.out.push('[');
-        self.stack.push(Frame {
-            array: true,
-            empty: true,
-        });
-        Ok(())
+        self.writer.start_array().map_err(buffer_error)
     }
 
     fn end_array(&mut self) -> PyResult<()> {
-        self.stack.pop();
-        self.out.push(']');
-        Ok(())
+        self.writer.end_array().map_err(buffer_error)
     }
 
     fn key(&mut self, key: &str) -> PyResult<()> {
-        if let Some(frame) = self.stack.last_mut() {
-            if !frame.empty {
-                self.out.push(',');
-            }
-            frame.empty = false;
-        }
-        write_escaped(&mut self.out, key);
-        self.out.push(':');
-        Ok(())
+        self.writer.write_key(key).map_err(buffer_error)
     }
 
     fn py_key(&mut self, key: &Bound<'_, PyString>) -> PyResult<()> {
@@ -130,34 +92,33 @@ impl JsonSink for StringSink {
     }
 
     fn null(&mut self) -> PyResult<()> {
-        self.before_value();
-        self.out.push_str("null");
-        Ok(())
+        self.writer.write_null().map_err(buffer_error)
     }
 
     fn bool(&mut self, value: bool) -> PyResult<()> {
-        self.before_value();
-        self.out.push_str(if value { "true" } else { "false" });
-        Ok(())
+        self.writer.write_bool(value).map_err(buffer_error)
     }
 
     fn i64(&mut self, value: i64) -> PyResult<()> {
-        self.before_value();
-        let mut buf = itoa::Buffer::new();
-        self.out.push_str(buf.format(value));
-        Ok(())
+        self.writer.write_i64(value).map_err(buffer_error)
     }
 
     fn f64(&mut self, value: f64) -> PyResult<()> {
-        self.before_value();
-        write_float(&mut self.out, value);
-        Ok(())
+        // `JsonWriter` writes fixed notation for `1e-5 <= |f| < 1e-4` and a
+        // single digit negative exponent for `1e-9 <= |f| < 1e-5`, where
+        // `CPython` writes `1.234e-05`. Otherwise its notation is the same.
+        if (1e-9..1e-4).contains(&value.abs()) {
+            self.float_buf.clear();
+            write_float(&mut self.float_buf, value);
+            self.writer.write_raw(&self.float_buf)
+        } else {
+            self.writer.write_f64(value)
+        }
+        .map_err(buffer_error)
     }
 
     fn str(&mut self, value: &str) -> PyResult<()> {
-        self.before_value();
-        write_escaped(&mut self.out, value);
-        Ok(())
+        self.writer.write_str(value).map_err(buffer_error)
     }
 
     fn py_str(&mut self, value: &Bound<'_, PyString>) -> PyResult<()> {
@@ -340,41 +301,4 @@ impl<'py> PyValueSink<'py> {
             _ => Err(PyValueError::new_err("object key outside of object")),
         }
     }
-}
-
-/// Writes `s` as a quoted, escaped JSON string, matching `CPython`'s
-/// `json.dumps(s, ensure_ascii=False)`: escape `"`, `\`, and control
-/// characters; pass everything else (including non-ASCII) through unchanged.
-fn write_escaped(out: &mut String, s: &str) {
-    use std::fmt::Write as _;
-
-    out.reserve(s.len() + 2);
-    out.push('"');
-    let bytes = s.as_bytes();
-    let mut start = 0;
-    // Scan for the next byte needing an escape and bulk-copy the clean run
-    // before it. Escape-triggering bytes are all ASCII, so they never occur
-    // inside a multi-byte UTF-8 sequence and slicing at them is boundary-safe.
-    while let Some(pos) = bytes[start..]
-        .iter()
-        .position(|&b| b < 0x20 || b == b'"' || b == b'\\')
-    {
-        let i = start + pos;
-        out.push_str(&s[start..i]);
-        match bytes[i] {
-            b'"' => out.push_str("\\\""),
-            b'\\' => out.push_str("\\\\"),
-            b'\n' => out.push_str("\\n"),
-            b'\r' => out.push_str("\\r"),
-            b'\t' => out.push_str("\\t"),
-            0x08 => out.push_str("\\b"),
-            0x0C => out.push_str("\\f"),
-            b => {
-                let _ = write!(out, "\\u{b:04x}");
-            }
-        }
-        start = i + 1;
-    }
-    out.push_str(&s[start..]);
-    out.push('"');
 }
