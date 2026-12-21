@@ -1142,7 +1142,7 @@ dev = [
     { name = "protobuf-py", editable = "packages/protobuf-py" },
     { name = "protobuf-py-bench", editable = "packages/bench" },
     { name = "protoc-gen-py", editable = "packages/protoc-gen-py" },
-    { name = "protoc-runner", specifier = "==37.0" },
+    { name = "protoc-runner", specifier = "==37.1" },
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pyright", specifier = "==1.1.414" },
     { name = "pytest", specifier = "==9.2.0" },
@@ -1169,7 +1169,7 @@ dev-required = [
     { name = "license-header", specifier = "==0.0.1" },
     { name = "mypy", specifier = "==2.5.0" },
     { name = "poethepoet", specifier = "==0.49.0" },
-    { name = "protoc-runner", specifier = "==37.0" },
+    { name = "protoc-runner", specifier = "==37.1" },
     { name = "pyright", specifier = "==1.1.414" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "pytest-benchmark", specifier = "==5.3.1" },
@@ -1220,15 +1220,15 @@ dev = [{ name = "upstream-protobuf", editable = "packages/upstream-protobuf" }]
 
 [[package]]
 name = "protoc-runner"
-version = "37.0"
+version = "37.1"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/42/22/f2cde24c7e84bf65466cf5e169f3cbe01add59449291e6ed8d0165d54747/protoc_runner-37.0-py3-none-macosx_12_0_arm64.whl", hash = "sha256:64e31ea49999926b65f3c7142baa55808be1f61c2f6b7459b7a353dcd6ae9519", size = 7966541, upload-time = "2026-12-10T07:36:41.302Z" },
-    { url = "https://files.pythonhosted.org/packages/80/11/307973c257f6fecc421999d04c624ef843cb67479d49960b6247206a869b/protoc_runner-37.0-py3-none-macosx_12_0_x86_64.whl", hash = "sha256:0c5bea9c54300b0e073386e3b7e88c7aca881ab32475de6d73c051dfe2f9119d", size = 7841896, upload-time = "2026-12-10T07:36:43.043Z" },
-    { url = "https://files.pythonhosted.org/packages/92/54/63240340be46567a7999a8f164a2797f73f723a29473f3b896a700036298/protoc_runner-37.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.musllinux_1_1_aarch64.whl", hash = "sha256:90f34032c151e6974ae50ed3e04b130793445cb6c8af89fb9cbbc7bf910efdf7", size = 9915437, upload-time = "2026-12-10T07:36:44.632Z" },
-    { url = "https://files.pythonhosted.org/packages/e6/93/267998f91899cadeb2984064a8f766797d36c2bf257d6fb0ef83918cd09d/protoc_runner-37.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.musllinux_1_1_x86_64.whl", hash = "sha256:6fe843b87031c9ce6c99473bf91d8c255af33072024112c112aa14d5c5f77372", size = 9855060, upload-time = "2026-12-10T07:36:46.534Z" },
-    { url = "https://files.pythonhosted.org/packages/2a/3c/cc565a1b70eb12b92c7be77802d087167dc5b83b7cdb20c5b39d84527e47/protoc_runner-37.0-py3-none-win_amd64.whl", hash = "sha256:5e88b5a52adc3a51243cf316bb894a8f662f8f5752d9309c1cc131b2589f1437", size = 7878852, upload-time = "2026-12-10T07:36:48.432Z" },
-    { url = "https://files.pythonhosted.org/packages/60/de/3a8579986c24d01446019b8de072b5476890d10b81be5c74592179bdb988/protoc_runner-37.0-py3-none-win_arm64.whl", hash = "sha256:b4f78269b325e81f685f0f304fa623dfa18d84c0b5234bb5ed4c118bacc3eb22", size = 8140173, upload-time = "2026-12-10T07:36:49.905Z" },
+    { url = "https://files.pythonhosted.org/packages/6c/ef/b8d1a1231715c1192d6a9628ecb23de7527fd0cdea6413ea15f61a88ec6b/protoc_runner-37.1-py3-none-macosx_12_0_arm64.whl", hash = "sha256:de5535905c37a6a3ce0369f38f5fdb2f6a693d7942badea63d9abd6e5456026c", size = 7967808, upload-time = "2026-12-21T01:59:11.733Z" },
+    { url = "https://files.pythonhosted.org/packages/91/33/ddd0875a7f9d4eebe315d2c9edab08778c257960feaf6a711a9a9fff972b/protoc_runner-37.1-py3-none-macosx_12_0_x86_64.whl", hash = "sha256:070dc5e0bf787942ab40dfdc12fcb45c607cb8beb5cb7a83b9dc65ab833882f5", size = 7842471, upload-time = "2026-12-21T01:59:13.482Z" },
+    { url = "https://files.pythonhosted.org/packages/2f/47/057e46902c27eb0d37f5f4c162e253a36cd45c1e29c582af88bb3789b7f8/protoc_runner-37.1-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.musllinux_1_1_aarch64.whl", hash = "sha256:ba9bc393615f0d11b39b24d1be2280cfe4996adae4b277e3bf45b20863e587c5", size = 9916705, upload-time = "2026-12-21T01:59:15.784Z" },
+    { url = "https://files.pythonhosted.org/packages/9e/17/2386b07d42b4288f23c2feba895c82f4e0b275cdf56dfb59d6aac6f136b0/protoc_runner-37.1-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.musllinux_1_1_x86_64.whl", hash = "sha256:38d5c923a279d8baedad9745cffde2f9025cd3d2db734b221a3b9f57111a0c76", size = 9855470, upload-time = "2026-12-21T01:59:17.759Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/cc/417698ddbf4d96fb93da9b4c6677b84c873f3652f62687a422e418c31fa5/protoc_runner-37.1-py3-none-win_amd64.whl", hash = "sha256:a6f90ebb6b24c8d1706db4435fec1d3dffd53b538dfb3c4b55a2ef9db515b9e6", size = 7879508, upload-time = "2026-12-21T01:59:20.157Z" },
+    { url = "https://files.pythonhosted.org/packages/33/f4/824134d126da6290a7096e867b52f1f2aa27bad342b4dfd82e8d4b4176cc/protoc_runner-37.1-py3-none-win_arm64.whl", hash = "sha256:be3fcbfa53252b46a65bd1cf7bbeee13db84c84d13f31c40532d9fc6498d3105", size = 8140794, upload-time = "2026-12-21T01:59:21.867Z" },
 ]
 
 [[package]]
@@ -1777,7 +1777,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "license-header" },
-    { name = "protoc-runner", specifier = "==37.0" },
+    { name = "protoc-runner", specifier = "==37.1" },
 ]
 
 [[package]]
