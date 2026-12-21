@@ -38,7 +38,7 @@ Issues = "https://github.com/bufbuild/protobuf-py/issues"
 Source = "https://github.com/bufbuild/protobuf-py"
 
 [build-system]
-requires = ["uv_build>=0.13,<0.14"]
+requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
