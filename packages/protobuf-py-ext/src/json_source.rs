@@ -176,14 +176,15 @@ impl<'py> JsonSource<'py> for JiterSource<'py> {
 
     fn next_number_tree(&mut self) -> PyResult<Bound<'py, PyAny>> {
         let (py, data) = (self.py, self.data);
-        let start = self.jiter.current_index();
+        let peek = self
+            .jiter
+            .peek()
+            .map_err(|err| jiter_decode_error(py, data, &err))?;
         let number = self
             .jiter
-            .next_number()
+            .known_number(peek)
             .map_err(|err| jiter_decode_error(py, data, &err))?;
-        if matches!(number, NumberAny::Int(NumberInt::Int(0)))
-            && self.jiter.slice_to_current(start).contains(&b'-')
-        {
+        if peek == Peek::Minus && matches!(number, NumberAny::Int(NumberInt::Int(0))) {
             return Ok(Bound::new(py, NegativeZero)?.into_any());
         }
         number_any_to_py(py, number)
