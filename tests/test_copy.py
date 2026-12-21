@@ -378,6 +378,50 @@ def test_replace_with_none() -> None:
 
 
 @requires_python_3_13
+def test_replace_with_none_clears_field() -> None:
+    """Test that copy.replace treats None as unset, matching the constructor."""
+    msg = MixedFieldsWithRequired(
+        explicit_field=1,
+        legacy_required_field="x",
+        field_with_default=7,
+        explicit_enum_field=MixedFieldsWithRequired.E.ONE,
+        repeated_field=["a"],
+        map_field={"a": 1},
+    )
+    replaced = copy.replace(  # type: ignore
+        msg,
+        explicit_field=None,
+        field_with_default=None,
+        explicit_enum_field=None,
+        repeated_field=None,
+        map_field=None,
+    )
+
+    for name in (
+        "explicit_field",
+        "field_with_default",
+        "explicit_enum_field",
+        "repeated_field",
+        "map_field",
+    ):
+        assert not replaced.has_field(name)
+    assert replaced.explicit_field == 0
+    assert replaced.field_with_default == 42
+    assert replaced.explicit_enum_field == MixedFieldsWithRequired.E.UNSPECIFIED
+    assert replaced.repeated_field == []
+    assert replaced.map_field == {}
+    assert replaced == MixedFieldsWithRequired(legacy_required_field="x")
+    assert MixedFieldsWithRequired.from_binary(replaced.to_binary()) == replaced
+
+    # Original keeps its values, including the shared list and map
+    assert msg.has_field("explicit_field")
+    assert msg.explicit_field == 1
+    assert msg.field_with_default == 7
+    assert msg.repeated_field == ["a"]
+    assert msg.map_field == {"a": 1}
+
+
+@requires_python_3_13
 def test_replace_unknown_field() -> None:
     """Test that __replace__ raises AttributeError for unknown fields."""
     msg = MixedFieldsWithRequired(explicit_field=1)
