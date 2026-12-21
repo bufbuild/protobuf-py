@@ -54,6 +54,11 @@ def _any(value: object) -> Any:
         pytest.param(Scalars(bool_field=_any(1)), "bool", id="bool"),
         pytest.param(Scalars(string_field=_any(123)), "str", id="string"),
         pytest.param(Scalars(bytes_field=_any("x")), "bytes", id="bytes"),
+        pytest.param(
+            Scalars(bytes_field=_any(bytearray(b"x"))),
+            "bytes",
+            id="bytes_rejects_bytearray",
+        ),
         pytest.param(Scalars(int32_field=_any(True)), "int", id="int_rejects_bool"),
         pytest.param(Scalars(float_field=_any(True)), "float", id="float_rejects_bool"),
         pytest.param(

@@ -1,13 +1,12 @@
 //! `ProtoJSON` serialization.
 
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
-use bytes::Bytes;
 use pyo3::{
     Bound, Py, PyAny, PyErr, PyResult, Python,
     exceptions::{PyOverflowError, PyTypeError, PyValueError},
     types::{
-        PyAnyMethods as _, PyBool, PyByteArray, PyByteArrayMethods as _, PyDict,
-        PyDictMethods as _, PyInt, PyList, PyListMethods as _, PyString, PyStringMethods as _,
+        PyAnyMethods as _, PyBool, PyBytes, PyBytesMethods as _, PyDict, PyDictMethods as _, PyInt,
+        PyList, PyListMethods as _, PyString, PyStringMethods as _,
     },
 };
 
@@ -408,8 +407,10 @@ pub(crate) fn write_scalar_json<S: JsonSink>(
             sink.py_str(s)
         }
         ScalarType::Bytes => {
-            let bytes = extract_bytes(value)?;
-            sink.str(&BASE64_STANDARD.encode(&bytes))
+            let bytes = value
+                .cast::<PyBytes>()
+                .map_err(|_| type_got("expected bytes", value))?;
+            sink.str(&BASE64_STANDARD.encode(bytes.as_bytes()))
         }
     }
 }
@@ -467,16 +468,6 @@ fn extract_ranged(value: &Bound<'_, PyAny>, min: i64, max: i64, ty: &str) -> PyR
     match value.extract::<i64>() {
         Ok(v) if v >= min && v < max => Ok(v),
         _ => Err(out_of_range(value, ty)),
-    }
-}
-
-fn extract_bytes(value: &Bound<'_, PyAny>) -> PyResult<Bytes> {
-    if let Ok(bytes) = value.extract::<Bytes>() {
-        Ok(bytes)
-    } else if let Ok(bytearray) = value.cast::<PyByteArray>() {
-        Ok(Bytes::from(bytearray.to_vec()))
-    } else {
-        Err(type_got("expected bytes", value))
     }
 }
 
