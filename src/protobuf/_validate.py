@@ -49,7 +49,9 @@ FLOAT32_MAX = 3.4028234663852886e38
 FLOAT32_MIN = -3.4028234663852886e38
 
 
-def validate(message: Message, /, depth: int = 0) -> None:
+def validate(
+    message: Message, /, depth: int = 0, *, ignore_required: bool = False
+) -> None:
     """Validate a message for correctness before serialization.
 
     Checks that all field values have the correct types and that
@@ -58,6 +60,7 @@ def validate(message: Message, /, depth: int = 0) -> None:
     Args:
         message: The message to validate.
         depth: Current message nesting depth.
+        ignore_required: If `True`, unset required fields are not an error.
 
     Raises:
         TypeError: If a field value has the wrong type.
@@ -75,23 +78,29 @@ def validate(message: Message, /, depth: int = 0) -> None:
     for member in message._desc.members:
         if isinstance(member, DescOneof):
             if (value := getattr(message, member.local_name)) is not None:
-                _validate_oneof(member, value, depth)
+                _validate_oneof(member, value, depth, ignore_required=ignore_required)
             continue
         if not message._contains_member(member):
-            if member.presence == FieldPresence.LEGACY_REQUIRED:
+            if not ignore_required and member.presence == FieldPresence.LEGACY_REQUIRED:
                 msg = f"cannot encode {member}: required field not set"
                 raise ValueError(msg)
             continue
         value: object = message._get_member(member)
         match member:
             case DescField():
-                validate_field_value(member.value, value, depth)
+                validate_field_value(
+                    member.value, value, depth, ignore_required=ignore_required
+                )
             case _:
                 assert_never(member)
 
 
 def validate_field_value(
-    field_value: DescFieldValue, value: object, depth: int = 0
+    field_value: DescFieldValue,
+    value: object,
+    depth: int = 0,
+    *,
+    ignore_required: bool = False,
 ) -> None:
     """Validate a single field value for correctness before serialization.
 
@@ -102,7 +111,9 @@ def validate_field_value(
         case DescFieldValueScalar():
             _validate_scalar_type(field_value.scalar, value)
         case DescFieldValueMessage():
-            _validate_message_value(field_value.message, value, depth)
+            _validate_message_value(
+                field_value.message, value, depth, ignore_required=ignore_required
+            )
         case DescFieldValueEnum():
             _validate_enum(field_value.enum, value)
         case DescFieldValueList():
@@ -110,19 +121,25 @@ def validate_field_value(
                 msg = f"expected list, got {type(value)}"
                 raise TypeError(msg)
             for element in value:
-                _validate_container_element(field_value.element, element, depth)
+                _validate_container_element(
+                    field_value.element, element, depth, ignore_required=ignore_required
+                )
         case DescFieldValueMap():
             if not isinstance(value, dict):
                 msg = f"expected dict, got {type(value)}"
                 raise TypeError(msg)
             for k, v in value.items():
                 _validate_scalar_type(field_value.key, k)
-                _validate_container_element(field_value.value, v, depth)
+                _validate_container_element(
+                    field_value.value, v, depth, ignore_required=ignore_required
+                )
         case _:
             assert_never(field_value)
 
 
-def _validate_oneof(desc: DescOneof, value: object, depth: int) -> None:
+def _validate_oneof(
+    desc: DescOneof, value: object, depth: int, *, ignore_required: bool
+) -> None:
     if not isinstance(value, Oneof):
         msg = f"{desc.parent.type_name}.{desc.name}: expected Oneof, got {type(value)}"
         raise TypeError(msg)
@@ -137,7 +154,9 @@ def _validate_oneof(desc: DescOneof, value: object, depth: int) -> None:
         case DescFieldValueScalar(scalar=scalar):
             _validate_scalar_type(scalar, value)
         case DescFieldValueMessage(message=message):
-            _validate_message_value(message, value, depth)
+            _validate_message_value(
+                message, value, depth, ignore_required=ignore_required
+            )
         case DescFieldValueEnum(enum=enum):
             _validate_enum(enum, value)
         case _:
@@ -146,7 +165,11 @@ def _validate_oneof(desc: DescOneof, value: object, depth: int) -> None:
 
 
 def _validate_container_element(
-    element_type: ScalarType | DescEnum | DescMessage, value: object, depth: int
+    element_type: ScalarType | DescEnum | DescMessage,
+    value: object,
+    depth: int,
+    *,
+    ignore_required: bool,
 ) -> None:
     match element_type:
         case ScalarType():
@@ -154,12 +177,16 @@ def _validate_container_element(
         case DescEnum():
             _validate_enum(element_type, value)
         case DescMessage():
-            _validate_message_value(element_type, value, depth)
+            _validate_message_value(
+                element_type, value, depth, ignore_required=ignore_required
+            )
         case _:
             assert_never(element_type)
 
 
-def _validate_message_value(desc: DescMessage, value: object, depth: int) -> None:
+def _validate_message_value(
+    desc: DescMessage, value: object, depth: int, *, ignore_required: bool
+) -> None:
     from ._message import Message  # noqa: PLC0415
 
     if not isinstance(value, Message):
@@ -168,7 +195,7 @@ def _validate_message_value(desc: DescMessage, value: object, depth: int) -> Non
     if value._desc.type_name != desc.type_name:
         msg = f"expected {desc.type_name!r}, got {value._desc.type_name!r}"
         raise TypeError(msg)
-    validate(value, depth + 1)
+    validate(value, depth + 1, ignore_required=ignore_required)
 
 
 def _validate_enum(desc: DescEnum, value: object) -> None:
