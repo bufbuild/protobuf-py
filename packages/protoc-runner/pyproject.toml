@@ -1,6 +1,6 @@
 [project]
 name = "protoc-runner"
-version = "37.0"
+version = "37.1"
 description = "Packaged protoc and conformance_test_runner for internal testing."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -26,7 +26,7 @@ protoc = "protoc._main:protoc"
 dev = ["license-header", "poethepoet==0.49.0", "wheel==0.48.0"]
 
 [build-system]
-requires = ["uv_build>=0.13,<0.14"]
+requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
 
 [tool.licenseheader]

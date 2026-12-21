@@ -94,6 +94,10 @@ impl BitSet {
     }
 
     pub(crate) fn set_all(&self, set: &BitSet) {
+        if std::ptr::eq(self, set) {
+            // No-op for same set.
+            return;
+        }
         let mut inner = self.inner.lock().unwrap();
         let other_inner = set.inner.lock().unwrap();
         match (&mut *inner, &*other_inner) {

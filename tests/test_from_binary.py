@@ -14,7 +14,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, assert_never
+import contextlib
+from typing import TYPE_CHECKING, Any, Self, assert_never
 
 import pytest
 
@@ -374,6 +375,29 @@ def test_unknown_skipped_group_exceeds_recursion_limit() -> None:
         Recursive.from_binary(data)
 
 
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        # singular { value: 5 } with end tag 0x14 encoded as 0x94 0x00.
+        pytest.param(
+            b"\x13\x08\x05\x94\x00",
+            DelimitedEncoding(singular=DelimitedEncoding.Msg(value=5)),
+            id="outer",
+        ),
+        # singular { child { value: 7 } } with both end tags overlong.
+        pytest.param(
+            b"\x13\x13\x08\x07\x94\x00\x94\x00",
+            DelimitedEncoding(
+                singular=DelimitedEncoding.Msg(child=DelimitedEncoding.Msg(value=7))
+            ),
+            id="nested",
+        ),
+    ],
+)
+def test_known_group_overlong_end_tag(data: bytes, expected: DelimitedEncoding) -> None:
+    assert DelimitedEncoding.from_binary(data) == expected
+
+
 def test_float_signaling_nan_is_quiet() -> None:
     # float_field set to the signaling NaN 0x7fa12345.
     msg = Scalars.from_binary(b"\x15\x45\x23\xa1\x7f")
@@ -542,3 +566,23 @@ def test_merge_into_message_field_holding_other_type() -> None:
     merge_from_binary(msg, _wrap_length_delimited(5, payload))
     assert type(msg.source_context) is Empty
     assert msg.source_context.to_binary() == payload
+
+
+def test_from_binary_subclass_new_returns_other_type() -> None:
+    class SubMessage(Scalars):
+        def __new__(cls, *_args: object, **_kwargs: object) -> Self:
+            return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+    # Unsupported, the result is unspecified.
+    with contextlib.suppress(Exception):
+        SubMessage.from_binary(MSG_BYTES)
+
+
+def test_merge_from_binary_into_field_overriding_class() -> None:
+    class ClaimsRecursive(Empty):
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]
+
+    msg = Recursive(recursive=ClaimsRecursive())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    # Unsupported, the result is unspecified.
+    with contextlib.suppress(Exception):
+        merge_from_binary(msg, Recursive(recursive=Recursive()).to_binary())

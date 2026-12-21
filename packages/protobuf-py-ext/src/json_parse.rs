@@ -18,16 +18,16 @@ use pyo3::{
 };
 
 use crate::{
+    constants::DEPTH_LIMIT,
     descriptor::{DescEnum, DescFieldValue, ScalarType},
     json_source::{JiterSource, JsonKind, JsonSource, PyTreeSource},
-    marshaler::MessageMarshaler,
+    marshaler::{MessageMarshaler, has_layout_of},
     nativemessage::NativeMessage,
     oneof::Oneof,
     parser::{FieldParser, FieldParserValue, ParserFieldType},
     wkt_registry::WktKind,
 };
 
-const DEPTH_LIMIT: usize = 100;
 const JSON_VALUE_DEPTH_LIMIT: usize = 200;
 const INT32_MIN: i64 = -(1 << 31);
 const INT32_MAX: i64 = 1 << 31;
@@ -272,7 +272,7 @@ fn read_singular<'py, R: JsonSource<'py>>(
                     // Assignment doesn't check message types, so the field may hold a
                     // different message type. Parse into it with its own marshaler,
                     // since the field's marshaler would use the wrong layout.
-                    if !value.is_instance(inner.python_type.bind(py))? {
+                    if !has_layout_of(&value, inner.python_type.bind(py)) {
                         own_marshaler = NativeMessage::get_marshaler(&value)?;
                         inner = &own_marshaler;
                     }
@@ -622,7 +622,7 @@ fn parse_int_string<'py>(
     text: &str,
     _int_type: ScalarType,
 ) -> PyResult<Bound<'py, PyAny>> {
-    if text.is_empty() || !text.is_ascii() || text.trim() != text {
+    if text.is_empty() || !text.is_ascii() || text.trim() != text || text.contains('_') {
         return Err(ctx.error(&format!("invalid integer value: {}", format_json_str(text))));
     }
     let int_type = py.get_type::<PyInt>();

@@ -279,6 +279,6 @@ def _validate_string(value: object) -> None:
 
 
 def _validate_bytes(value: object) -> None:
-    if not isinstance(value, (bytes, bytearray)):
+    if not isinstance(value, bytes):
         msg = f"expected bytes, got {type(value)}"
         raise TypeError(msg)

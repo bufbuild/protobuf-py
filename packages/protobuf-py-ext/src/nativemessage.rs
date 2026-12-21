@@ -1,6 +1,6 @@
 use pyo3::{
     Bound, IntoPyObject as _, IntoPyObjectExt as _, Py, PyAny, PyErr, PyResult, Python,
-    exceptions::{PyAttributeError, PyTypeError, PyUnicodeDecodeError},
+    exceptions::{PyAttributeError, PyRecursionError, PyTypeError, PyUnicodeDecodeError},
     pyclass, pyfunction, pymethods,
     sync::PyOnceLock,
     types::{
@@ -14,11 +14,11 @@ use crate::{
     attribute_access::generic_setattr,
     bitset::BitSet,
     buffer::Buffer,
-    constants::Constants,
+    constants::{Constants, DEPTH_LIMIT},
     json_parse::{FromJsonOpts, merge_from_json, read_message_from_tree},
     json_serialize::JsonOpts,
     json_sink::PyValueSink,
-    marshaler::{Member, MessageMarshaler},
+    marshaler::{Member, MessageMarshaler, has_layout_of},
     oneof::Oneof,
 };
 
@@ -27,7 +27,7 @@ use crate::{
 /// Messages match definitions on the Python Message class. By having priority
 /// in method resolution order, the accelerated definitions are used instead of
 /// pure Python.
-#[pyclass(subclass, frozen, weakref, module = "protobuf_ext")]
+#[pyclass(subclass, frozen, weakref, module = "protobuf_ext._protobuf_ext")]
 pub(super) struct NativeMessage {
     /// The marshaler for this message type. Unset for bootstrap protos until
     /// `_finish_boot` is called.
@@ -100,7 +100,7 @@ impl NativeMessage {
     }
 
     #[classmethod]
-    #[pyo3(signature = (data, *, ignore_unknown_fields = false))]
+    #[pyo3(signature = (data, /, *, ignore_unknown_fields = false))]
     fn from_binary<'py>(
         cls: &Bound<'py, PyType>,
         py: Python<'py>,
@@ -146,7 +146,7 @@ impl NativeMessage {
     }
 
     #[classmethod]
-    #[pyo3(signature = (json, *, ignore_unknown_fields = false, registry = None))]
+    #[pyo3(signature = (json, /, *, ignore_unknown_fields = false, registry = None))]
     fn from_json<'py>(
         cls: &Bound<'py, PyType>,
         py: Python<'py>,
@@ -285,37 +285,13 @@ impl NativeMessage {
         NativeMessage::get_marshaler(slf)?.merge_from_binary(py, slf, data, ignore_unknown_fields)
     }
 
+    #[pyo3(signature = (_memo, /))]
     fn __deepcopy__<'py>(
         slf: &Bound<'py, Self>,
         py: Python<'py>,
         _memo: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Bound<'py, Self>> {
-        let marshaler = NativeMessage::get_marshaler(slf)?;
-
-        let new = marshaler.new_unset_message(&slf.get_type())?;
-        for member in &marshaler.members {
-            let value = member.attr.get(py, slf)?;
-            let value = if let Ok(value_message) = value.cast::<NativeMessage>() {
-                NativeMessage::__deepcopy__(value_message, py, None)?.into_any()
-            } else if let Ok(value_list) = value.cast::<PyList>() {
-                let list = PyList::empty(py);
-                deepcopy_list(py, &list, value_list)?;
-                list.into_any()
-            } else if let Ok(value_dict) = value.cast::<PyDict>() {
-                let dict = PyDict::new(py);
-                deepcopy_dict(py, &dict, value_dict)?;
-                dict.into_any()
-            } else if let Ok(oneof) = value.cast::<Oneof>() {
-                deepcopy_oneof(py, oneof)?
-            } else {
-                value
-            };
-            member.attr.set(&new, &value)?;
-        }
-        new.get().present.set_all(&slf.get().present);
-        copy_unknown_fields(py, &new, slf)?;
-
-        Ok(new)
+        NativeMessage::deepcopy(slf, py, 0)
     }
 
     fn __eq__(
@@ -323,7 +299,7 @@ impl NativeMessage {
         py: Python<'_>,
         other: &Bound<'_, NativeMessage>,
     ) -> PyResult<bool> {
-        if !other.is_instance(&slf.get_type())? {
+        if !has_layout_of(other, &slf.get_type()) {
             return Ok(false);
         }
         let marshaler = NativeMessage::get_marshaler(slf)?;
@@ -365,8 +341,99 @@ impl NativeMessage {
         source: &Bound<'_, Self>,
         ignore_unknown_fields: bool,
     ) -> PyResult<()> {
+        NativeMessage::merge_from_at_depth(slf, py, source, ignore_unknown_fields, 0)
+    }
+
+    #[pyo3(name = "_get_field_number_present")]
+    fn get_field_number_present(&self, number: u32) -> bool {
+        self.present.get(number)
+    }
+
+    #[pyo3(name = "_set_field_number_present")]
+    fn set_field_number_present(&self, number: u32) {
+        self.present.set(number, true);
+    }
+
+    #[pyo3(name = "_clear_field_number_present")]
+    fn clear_field_number_present(&self, number: u32) {
+        self.present.set(number, false);
+    }
+
+    /// Sets the marshaler and resizes the bitset of a bootstrap proto, so it
+    /// behaves like any other message of its type.
+    #[pyo3(name = "_finish_boot")]
+    fn finish_boot(slf: &Bound<'_, Self>) -> PyResult<()> {
         let marshaler = NativeMessage::get_marshaler(slf)?;
-        if !source.is_instance(marshaler.python_type.bind(py))? {
+        slf.get().present.resize(marshaler.max_field_number);
+        let _ = slf.get().marshaler.set(slf.py(), marshaler);
+        Ok(())
+    }
+
+    #[getter(_present)]
+    fn present<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
+        let list = PyList::empty(py);
+        self.present.for_each(|i| list.append(i))?;
+        Ok(list)
+    }
+
+    #[pyo3(name = "_get_or_init_unknown_fields")]
+    pub(super) fn get_or_init_unknown_fields(&self, py: Python<'_>) -> Py<PyDict> {
+        self.unknown_fields
+            .get_or_init(py, || PyDict::new(py).unbind())
+            .clone_ref(py)
+    }
+
+    #[getter(_unknown_fields)]
+    pub(super) fn unknown_fields(&self, py: Python<'_>) -> Option<Py<PyDict>> {
+        self.unknown_fields.get(py).map(|v| v.clone_ref(py))
+    }
+}
+
+impl NativeMessage {
+    fn deepcopy<'py>(
+        slf: &Bound<'py, Self>,
+        py: Python<'py>,
+        depth: usize,
+    ) -> PyResult<Bound<'py, Self>> {
+        check_recursion_depth(depth, "copying")?;
+        let marshaler = NativeMessage::get_marshaler(slf)?;
+
+        let new = marshaler.new_unset_message(&slf.get_type())?;
+        for member in &marshaler.members {
+            let value = member.attr.get(py, slf)?;
+            let value = if let Ok(value_message) = value.cast::<NativeMessage>() {
+                NativeMessage::deepcopy(value_message, py, depth + 1)?.into_any()
+            } else if let Ok(value_list) = value.cast::<PyList>() {
+                let list = PyList::empty(py);
+                deepcopy_list(py, &list, value_list, depth + 1)?;
+                list.into_any()
+            } else if let Ok(value_dict) = value.cast::<PyDict>() {
+                let dict = PyDict::new(py);
+                deepcopy_dict(py, &dict, value_dict, depth + 1)?;
+                dict.into_any()
+            } else if let Ok(oneof) = value.cast::<Oneof>() {
+                deepcopy_oneof(py, oneof, depth + 1)?
+            } else {
+                value
+            };
+            member.attr.set(&new, &value)?;
+        }
+        new.get().present.set_all(&slf.get().present);
+        copy_unknown_fields(py, &new, slf)?;
+
+        Ok(new)
+    }
+
+    fn merge_from_at_depth(
+        slf: &Bound<'_, Self>,
+        py: Python<'_>,
+        source: &Bound<'_, Self>,
+        ignore_unknown_fields: bool,
+        depth: usize,
+    ) -> PyResult<()> {
+        check_recursion_depth(depth, "merging")?;
+        let marshaler = NativeMessage::get_marshaler(slf)?;
+        if !has_layout_of(source, marshaler.python_type.bind(py)) {
             return Err(PyTypeError::new_err(format!(
                 "invalid source message type, expected {}, got {}",
                 marshaler.python_type.bind(py).qualname()?,
@@ -404,22 +471,23 @@ impl NativeMessage {
                 } else {
                     target_value_any.cast_into::<NativeMessage>()?
                 };
-                NativeMessage::merge_from(
+                NativeMessage::merge_from_at_depth(
                     &target_value_message,
                     py,
                     source_value_message,
                     ignore_unknown_fields,
+                    depth + 1,
                 )?;
             } else if let Ok(source_value_list) = source_value.cast::<PyList>() {
                 let target_value_any = member.attr.get(py, slf)?;
                 let target_value_list = target_value_any.cast::<PyList>()?;
-                deepcopy_list(py, target_value_list, source_value_list)?;
+                deepcopy_list(py, target_value_list, source_value_list, depth + 1)?;
             } else if let Ok(source_value_dict) = source_value.cast::<PyDict>() {
                 let target_value_any = member.attr.get(py, slf)?;
                 let target_value_dict = target_value_any.cast::<PyDict>()?;
-                deepcopy_dict(py, target_value_dict, source_value_dict)?;
+                deepcopy_dict(py, target_value_dict, source_value_dict, depth + 1)?;
             } else if let Ok(oneof) = source_value.cast::<Oneof>() {
-                let value = deepcopy_oneof(py, oneof)?;
+                let value = deepcopy_oneof(py, oneof, depth + 1)?;
                 member.attr.set(slf, &value)?;
             } else if member.field_number.is_some() || !scalar_is_zero_value(&source_value)? {
                 member.attr.set(slf, &source_value)?;
@@ -449,52 +517,6 @@ impl NativeMessage {
         Ok(())
     }
 
-    #[pyo3(name = "_get_field_number_present")]
-    fn get_field_number_present(&self, field_number: u32) -> bool {
-        self.present.get(field_number)
-    }
-
-    #[pyo3(name = "_set_field_number_present")]
-    fn set_field_number_present(&self, field_number: u32) {
-        self.present.set(field_number, true);
-    }
-
-    #[pyo3(name = "_clear_field_number_present")]
-    fn clear_field_number_present(&self, field_number: u32) {
-        self.present.set(field_number, false);
-    }
-
-    /// Sets the marshaler and resizes the bitset of a bootstrap proto, so it
-    /// behaves like any other message of its type.
-    #[pyo3(name = "_finish_boot")]
-    fn finish_boot(slf: &Bound<'_, Self>) -> PyResult<()> {
-        let marshaler = NativeMessage::get_marshaler(slf)?;
-        slf.get().present.resize(marshaler.max_field_number);
-        let _ = slf.get().marshaler.set(slf.py(), marshaler);
-        Ok(())
-    }
-
-    #[getter(_present)]
-    fn present<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
-        let list = PyList::empty(py);
-        self.present.for_each(|i| list.append(i))?;
-        Ok(list)
-    }
-
-    #[pyo3(name = "_get_or_init_unknown_fields")]
-    pub(super) fn get_or_init_unknown_fields(&self, py: Python<'_>) -> Py<PyDict> {
-        self.unknown_fields
-            .get_or_init(py, || PyDict::new(py).unbind())
-            .clone_ref(py)
-    }
-
-    #[getter(_unknown_fields)]
-    pub(super) fn unknown_fields(&self, py: Python<'_>) -> Option<Py<PyDict>> {
-        self.unknown_fields.get(py).map(|v| v.clone_ref(py))
-    }
-}
-
-impl NativeMessage {
     pub(super) fn add_present_field(&self, field_number: u32) {
         self.present.set(field_number, true);
     }
@@ -582,14 +604,26 @@ fn parse_json_into<'py>(
     }
 }
 
+/// Raises if copying or merging a nested message exceeds the recursion limit,
+/// including when a message contains itself.
+fn check_recursion_depth(depth: usize, action: &str) -> PyResult<()> {
+    if depth > DEPTH_LIMIT {
+        return Err(PyRecursionError::new_err(format!(
+            "exceeded maximum recursion depth {DEPTH_LIMIT} while {action} message"
+        )));
+    }
+    Ok(())
+}
+
 fn deepcopy_list(
     py: Python<'_>,
     target: &Bound<'_, PyList>,
     source: &Bound<'_, PyList>,
+    depth: usize,
 ) -> PyResult<()> {
     for item in source {
         if let Ok(message) = item.cast::<NativeMessage>() {
-            let copied = NativeMessage::__deepcopy__(message, py, None)?;
+            let copied = NativeMessage::deepcopy(message, py, depth)?;
             target.append(copied)?;
         } else {
             target.append(item)?;
@@ -602,10 +636,11 @@ fn deepcopy_dict(
     py: Python<'_>,
     target: &Bound<'_, PyDict>,
     source: &Bound<'_, PyDict>,
+    depth: usize,
 ) -> PyResult<()> {
     for (key, value) in source {
         if let Ok(message) = value.cast::<NativeMessage>() {
-            let copied = NativeMessage::__deepcopy__(message, py, None)?;
+            let copied = NativeMessage::deepcopy(message, py, depth)?;
             target.set_item(key, copied)?;
         } else {
             target.set_item(key, value)?;
@@ -626,11 +661,12 @@ fn scalar_is_zero_value(value: &Bound<'_, PyAny>) -> PyResult<bool> {
 fn deepcopy_oneof<'py>(
     py: Python<'py>,
     source_value: &Bound<'py, Oneof>,
+    depth: usize,
 ) -> PyResult<Bound<'py, PyAny>> {
     let value = source_value.get().value.bind(py);
     if let Ok(value_message) = value.cast::<NativeMessage>() {
         let field = source_value.get().field.bind(py);
-        let copied = NativeMessage::__deepcopy__(value_message, py, None)?;
+        let copied = NativeMessage::deepcopy(value_message, py, depth)?;
         Oneof::new(field, &copied.into_any()).into_bound_py_any(py)
     } else {
         Ok(source_value.clone().into_any())

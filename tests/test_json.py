@@ -13,10 +13,11 @@
 # limitations under the License.
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import re
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Self, cast
 
 import pytest
 
@@ -27,7 +28,15 @@ from protobuf import (
     message_from_json_value,
     message_to_json_value,
 )
-from protobuf.wkt import Any as AnyMsg, Duration, ListValue, Struct, Timestamp, Value
+from protobuf.wkt import (
+    Any as AnyMsg,
+    Duration,
+    Empty,
+    ListValue,
+    Struct,
+    Timestamp,
+    Value,
+)
 
 from .gen.enums_pb import ClosedColor, Color, EnumMessage
 from .gen.json_enum_names_pb import JsonEnumNames, Season
@@ -622,6 +631,8 @@ def test_from_json_enum_unknown_custom_json_name() -> None:
         ({"doubleField": ""}, ValueError, "invalid float/double value"),
         ({"doubleField": "\u0661.\u0665"}, ValueError, "invalid float/double value"),
         ({"floatField": "\uff11\uff12"}, ValueError, "invalid float/double value"),
+        ({"doubleField": "1_000"}, ValueError, "invalid float/double value"),
+        ({"doubleField": "1_0.5"}, ValueError, "invalid float/double value"),
         (
             {"doubleField": "-1.89769e+308"},
             ValueError,
@@ -631,6 +642,9 @@ def test_from_json_enum_unknown_custom_json_name() -> None:
         ({"int32Field": "abc"}, ValueError, "invalid integer value"),
         ({"int32Field": "\u0661\u0662\u0663"}, ValueError, "invalid integer value"),
         ({"int64Field": "\uff11\uff12\uff13"}, ValueError, "invalid integer value"),
+        ({"int32Field": "1_000"}, ValueError, "invalid integer value"),
+        ({"int64Field": "1_000"}, ValueError, "invalid integer value"),
+        ({"int64Field": "1_0.0"}, ValueError, "invalid integer value"),
         ({"int32Field": True}, ValueError, "unexpected json type"),
         ({"int32Field": {}}, ValueError, "unexpected json type"),
         ({"int32Field": []}, ValueError, "unexpected json type"),
@@ -1326,3 +1340,22 @@ def test_to_json_cyclic_message() -> None:
         match="exceeded maximum recursion depth 100 while serializing message",
     ):
         message_to_json_value(msg)
+
+
+def test_from_json_subclass_new_returns_other_type() -> None:
+    class SubMessage(Scalars):
+        def __new__(cls, *_args: object, **_kwargs: object) -> Self:
+            return Empty.__new__(Empty)  # type: ignore[return-value]  # ty: ignore[invalid-explicit-return]
+
+    # Unsupported, the result is unspecified.
+    with contextlib.suppress(Exception):
+        SubMessage.from_json("{}")
+
+
+def test_to_json_field_overriding_class() -> None:
+    class ClaimsRecursive(Empty):
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]
+
+    msg = Recursive(recursive=ClaimsRecursive())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    with pytest.raises(TypeError):
+        msg.to_json()

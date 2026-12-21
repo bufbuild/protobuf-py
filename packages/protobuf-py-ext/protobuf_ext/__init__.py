@@ -13,17 +13,3 @@
 # limitations under the License.
 
 """Native extension for protobuf marshaling."""
-
-from __future__ import annotations
-
-__all__ = ["NativeMessage", "Oneof", "generic_setattr", "initialize_message_type"]
-
-from . import _protobuf_ext
-from ._protobuf_ext import (
-    NativeMessage,
-    Oneof,
-    generic_setattr,
-    initialize_message_type,
-)
-
-__doc__ = _protobuf_ext.__doc__

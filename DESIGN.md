@@ -94,7 +94,7 @@ match msg.result:
         handle_error(e)
 ```
 
-**Enums** are `IntEnum` subclasses. Open enums (the default in editions and proto3) accept unknown integer values and preserve them for round-tripping, while closed enums (proto2 default) reject unknown values. Exactly matching enum value name prefixes are stripped automatically — `PHONE_TYPE_MOBILE` becomes `PhoneType.MOBILE`. Value names are left unstripped if they would match an existing enum value name or start with a digit. More complex schemes such as case-insensitive matching introduce design decisions like which item to select for stripping, which also need to be communicated to the user.
+**Enums** are `IntEnum` subclasses. Open enums (the default in editions and proto3) accept unknown integer values and preserve them for round-tripping, while closed enums (proto2 default) treat them as unknown field values. Exactly matching enum value name prefixes are stripped automatically — `PHONE_TYPE_MOBILE` becomes `PhoneType.MOBILE`. Value names are left unstripped if they would match an existing enum value name or start with a digit. More complex schemes such as case-insensitive matching introduce design decisions like which item to select for stripping, which also need to be communicated to the user.
 We elect for the simple scheme that matches usage which passes `buf lint`.
 
 In Python, `bool` is a subclass of `int` - this means it can be used anywhere it can be. Unfortunately, this means invocations like
@@ -220,8 +220,7 @@ pull request.
 
 For detailed documentation, we publish a full documentation website, with a link from the GitHub repository and PyPI package.
 This can have several pages with navigation in a sidebar, with pages such as Introduction, Installation, About Protobuf, Usage,
-API reference, and more. The website is published to GitHub pages, which is automatically available for any GitHub repository
-and easy to set up for publishing.
+API reference, and more.
 
 We use the [Zensical](https://Zensical.org/docs/authoring/markdown/) tool for writing docs for the website. It allows writing with Markdown
 in a folder called `docs`, and Zensical converts them to HTML in a build step to create the website. Standard Markdown syntax will be rendered with the
@@ -322,12 +321,10 @@ Existing `pb_` are also prefixed making it injective.
 The project tracks upstream `protocolbuffers/protobuf` for the protoc compiler, conformance test suite, well-known type protos, and edition feature defaults.
 There is no submodule or automatic sync — upgrades are manual and driven by a single version constant.
 
-All artifacts are pinned via `DEFAULT_PROTOC_VERSION` and `DEFAULT_CONFORMANCE_VERSION` in `packages/upstream-protobuf/`.
+`protoc-runner` in `packages/protoc-runner/` builds a Python packaging containing
 
-- **`protoc` binary** — downloaded from GitHub releases (`protocolbuffers/protobuf`).
-  Provides the compiler, well-known type `.proto` files (extracted from protoc's include directory), and edition feature default resolution.
-- **Conformance test runner and test protos** — downloaded from the npm `protobuf-conformance` package.
-  Used to verify binary and JSON serialization correctness.
+- **`protoc` binary** — Provides the compiler, well-known type `.proto` files (extracted from protoc's include directory), and edition feature default resolution.
+- **Conformance test runner and test protos** — Used to verify binary and JSON serialization correctness.
 
 Several values from upstream descriptor definitions are duplicated in the runtime to avoid circular imports or for bootstrap reasons.
 These must stay in sync when upstream changes.

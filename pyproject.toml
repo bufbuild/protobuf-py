@@ -40,7 +40,7 @@ dev = [
   { include-group = "dev-required" },
   { include-group = "dev-subprojects" },
 ]
-docs = ["mkdocstrings-python==2.0.11", "zensical==0.1.6"]
+docs = ["mkdocstrings-python==2.0.11", "zensical==0.1.7"]
 
 # All dependencies required for CI, including running baseline tests.
 dev-required = [
@@ -50,19 +50,19 @@ dev-required = [
 
   "buf-bin==1.76.0",
   "license-header==0.0.1",
-  "mypy==2.4.1",
+  "mypy==2.5.0",
   "poethepoet==0.49.0",
-  "protoc-runner==37.0",
+  "protoc-runner==37.1",
   "pyright==1.1.414",
   "pytest-cov==7.1.0",
-  "ruff==0.17.7",
-  "tombi==1.12.0",
-  "ty==1.4.0",
+  "ruff==0.17.8",
+  "tombi==1.12.1",
+  "ty==1.5.0",
 ]
 
 test = [
   "googleapis-googleapis-bufbuild-py==0.7.0.2.20261015202054+8ac61b9e5023",
-  "hypothesis==6.173.3",
+  "hypothesis==6.177.1",
   "pytest==9.2.0",
   "pytest-benchmark==5.3.1",
   "pytest-xdist==3.9.0",
@@ -88,15 +88,15 @@ dev-optional = [
 # our default sync setting as --all-packages.
 # https://github.com/astral-sh/uv/issues/5737
 dev-subprojects = [
-  "PyYAML==6.0.4",
+  "PyYAML==6.0.5",
   "fix-protobuf-imports==0.1.7",
   "maturin==1.16.0",
-  "protobuf==7.37.0",
+  "protobuf==7.37.1",
   "protobuf-py-bench",
 ]
 
 [build-system]
-requires = ["uv_build>=0.13,<0.14"]
+requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
 
 ## License headers

@@ -2,7 +2,7 @@
 name = "upstream-protobuf"
 version = "0.0.1"
 requires-python = ">=3.11"
-dependencies = ["license-header", "protoc-runner==37.0"]
+dependencies = ["license-header", "protoc-runner==37.1"]
 
 [project.scripts]
 generate_bootstrap = "bufbuild.upstream_protobuf.generate_bootstrap:main"
@@ -11,7 +11,7 @@ generate_protos = "bufbuild.upstream_protobuf.generate_protos:main"
 generate_wkt = "bufbuild.upstream_protobuf.generate_wkt:main"
 
 [build-system]
-requires = ["uv_build>=0.13,<0.14"]
+requires = ["uv_build>=0.14,<0.15"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]

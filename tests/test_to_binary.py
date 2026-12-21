@@ -18,6 +18,8 @@ from typing import Any, cast
 
 import pytest
 
+from protobuf.wkt import Empty
+
 from .gen.delimited_encoding_pb import DelimitedEncoding
 from .gen.enums_pb import EnumMessage
 from .gen.maps_pb import Maps
@@ -109,3 +111,12 @@ def test_enum_out_of_range(value: int) -> None:
         EnumMessage(string_to_color={"a": cast("Any", value)}).to_binary()
     with pytest.raises(ValueError, match=f"invalid enum value {value} for enum"):
         EnumMessage(closed_color_field=cast("Any", value)).to_binary()
+
+
+def test_to_binary_field_overriding_class() -> None:
+    class ClaimsRecursive(Empty):
+        __class__ = property(lambda _self: Recursive)  # type: ignore[assignment]
+
+    msg = Recursive(recursive=ClaimsRecursive())  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    with pytest.raises(TypeError):
+        msg.to_binary()

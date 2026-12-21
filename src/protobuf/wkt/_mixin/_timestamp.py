@@ -46,7 +46,7 @@ class TimestampMixin:
         """Create from a Unix timestamp in nanoseconds."""
         if nanos > TIMESTAMP_NANOS_MAX or nanos < TIMESTAMP_NANOS_MIN:
             msg = "nanos out of range"
-            raise OverflowError(msg)
+            raise ValueError(msg)
         return cls(seconds=nanos // SECOND_AS_NANOS, nanos=nanos % SECOND_AS_NANOS)
 
     @classmethod
@@ -140,4 +140,3 @@ class TimestampMixin:
         """
         nanos = round(seconds * SECOND_AS_NANOS)
         return cls.from_nanos(nanos)
-        # OverflowError: date value out of range

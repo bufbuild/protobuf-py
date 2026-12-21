@@ -646,12 +646,12 @@ def _parse_int(desc: DescField | DescExtension, json: JsonValue) -> int:
     if isinstance(json, float):
         f = json
     elif isinstance(json, str):
-        if not json or not json.isascii() or json.strip() != json:
+        if not json or not json.isascii() or json.strip() != json or "_" in json:
             raise _field_error(
                 desc, f"invalid integer value: {format_json_value(json)}"
             )
         try:
-            return int(json, 10)  # Default base parses any valid Python literal
+            return int(json, 10)
         except ValueError:
             try:
                 f = float(json)  # For strings that are "x.0"
@@ -681,7 +681,7 @@ def _parse_float(desc: DescField | DescExtension, json: JsonValue) -> float:
     elif isinstance(json, str):
         if json in ("Infinity", "-Infinity", "NaN"):
             return float(json)
-        if not json or not json.isascii() or json.strip() != json:
+        if not json or not json.isascii() or json.strip() != json or "_" in json:
             raise _field_error(
                 desc, f"invalid float/double value: {format_json_value(json)}"
             )
@@ -827,6 +827,9 @@ def message_from_json_value(
     well-known-types and extensions if a registry is provided.
 
     See [`message_to_json_value`][] for the inverse operation.
+
+    Thread safety:
+        The data must not be concurrently mutated during this operation.
 
     Examples:
         ```python

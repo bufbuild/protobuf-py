@@ -188,7 +188,6 @@ for field in user:
 | Enums                            | ✅ Python-native `IntEnum`                   | ❌ `int` + `EnumTypeWrapper`                                 | ⚠️ Custom int subclass                                        |
 | Field presence                   | ✅ `msg.has_field("x")` with IDE completions | ⚠️ `HasField("x")` raises for proto3 scalars                 | ⚠️ Helper-based                                               |
 | Field assignment (`foo.x = 123`) | ✅ Direct assignment                         | ❌ `CopyFrom()` required                                     | ✅ Direct assignment                                          |
-| `copy.copy()` / `copy.replace()` | ✅                                           | ❌                                                           | ❌                                                            |
 | Global mutable registry          | ✅ Explicit `Registry`                       | ❌ Process-wide singleton behavior                           | ✅ N/A                                                        |
 | Zero third-party dependencies    | ✅                                           | ✅                                                           | ❌ Includes `grpclib`, `python-dateutil` |
 

@@ -39,7 +39,7 @@ Note that `buf` can generate from various [inputs](https://buf.build/docs/refere
 ### With `protoc`
 
 ```shellsession
-$ uv run protoc --proto_path proto \
+$ protoc --proto_path proto \
     --py_out src/gen \
     proto/a.proto proto/b.proto proto/c.proto
 ```
