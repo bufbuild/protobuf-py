@@ -1,6 +1,7 @@
 # Installation
 
 Before you can generate or use Protobuf messages, you need a runtime library, a code generator, and the Buf CLI.
+
 !!! note
     protobuf-py requires **Python 3.11 or later**.
 
