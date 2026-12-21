@@ -43,9 +43,11 @@ impl MessageMarshaler {
         message: &Bound<'_, NativeMessage>,
         opts: &JsonOpts,
     ) -> PyResult<Py<PyString>> {
-        let mut sink = StringSink::new();
+        let mut out = Vec::new();
+        let mut sink = StringSink::new(&mut out);
         self.write_json(py, message, &mut sink, opts, 0)?;
-        Ok(PyString::new(py, &sink.finish()).unbind())
+        sink.finish();
+        Ok(PyString::from_bytes(py, &out)?.unbind())
     }
 
     /// Writes a message as JSON.
@@ -340,16 +342,16 @@ fn write_enum_json<S: JsonSink>(
         // Open enum, unknown value: emit the bare integer.
         sink.i64(i64::from(number))
     } else {
-        // An int outside i32 range: only valid for open enums (a closed
-        // enum would reject the unknown value).
-        if !enum_desc.open {
-            return Err(PyValueError::new_err(format!(
-                "invalid enum value {} for enum {}",
-                value.str()?,
-                enum_desc.type_name.bind(py).to_str()?
-            )));
-        }
-        sink.py_number(value)
+        // An int outside i32 range is not valid for any enum.
+        Err(PyValueError::new_err(format!(
+            "{} {}",
+            if enum_desc.open {
+                format!("value {} out of range for enum", value.str()?)
+            } else {
+                format!("invalid enum value {} for enum", value.str()?)
+            },
+            enum_desc.type_name.bind(py).to_str()?
+        )))
     }
 }
 
@@ -394,11 +396,11 @@ pub(crate) fn write_scalar_json<S: JsonSink>(
             if f.is_finite() && !(FLOAT32_MIN..=FLOAT32_MAX).contains(&f) {
                 return Err(out_of_range(value, "float"));
             }
-            write_double(value, f, sink)
+            write_double(f, sink)
         }
         ScalarType::Double => {
             let f = require_float(value)?;
-            write_double(value, f, sink)
+            write_double(f, sink)
         }
         ScalarType::String => {
             let s = value
@@ -416,15 +418,14 @@ pub(crate) fn write_scalar_json<S: JsonSink>(
 }
 
 /// Writes a double/float value: non-finite as `ProtoJSON` string literals, finite
-/// via the Python object's `repr` (matching `json.dumps`, and preserving
-/// int-valued doubles).
-fn write_double<S: JsonSink>(value: &Bound<'_, PyAny>, f: f64, sink: &mut S) -> PyResult<()> {
+/// as a number.
+fn write_double<S: JsonSink>(f: f64, sink: &mut S) -> PyResult<()> {
     if f.is_nan() {
         sink.str("NaN")
     } else if f.is_infinite() {
         sink.str(if f > 0.0 { "Infinity" } else { "-Infinity" })
     } else {
-        sink.py_number(value)
+        sink.f64(f)
     }
 }
 
@@ -433,14 +434,48 @@ fn write_map_key<S: JsonSink>(
     key: &Bound<'_, PyAny>,
     sink: &mut S,
 ) -> PyResult<()> {
+    let mut buf = itoa::Buffer::new();
     match key_type {
-        ScalarType::String => sink.py_key(key.cast::<PyString>()?),
-        ScalarType::Bool => sink.key(if key.extract::<bool>()? {
-            "true"
-        } else {
-            "false"
-        }),
-        _ => sink.key(key.str()?.to_str()?),
+        ScalarType::String => match key.cast::<PyString>() {
+            Ok(key) => sink.py_key(key),
+            Err(_) => Err(type_got("expected str", key)),
+        },
+        ScalarType::Bool => {
+            if !key.is_instance_of::<PyBool>() {
+                return Err(type_got("expected bool", key));
+            }
+            sink.key(if key.extract::<bool>()? {
+                "true"
+            } else {
+                "false"
+            })
+        }
+        ScalarType::Int32 | ScalarType::Sint32 | ScalarType::Sfixed32 => {
+            require_int(key)?;
+            sink.key(buf.format(extract_ranged(key, INT32_MIN, INT32_MAX, "int32")?))
+        }
+        ScalarType::Uint32 | ScalarType::Fixed32 => {
+            require_int(key)?;
+            sink.key(buf.format(extract_ranged(key, 0, UINT32_MAX, "uint32")?))
+        }
+        ScalarType::Int64 | ScalarType::Sint64 | ScalarType::Sfixed64 => {
+            require_int(key)?;
+            let key = key
+                .extract::<i64>()
+                .map_err(|_| out_of_range(key, "int64"))?;
+            sink.key(buf.format(key))
+        }
+        ScalarType::Uint64 | ScalarType::Fixed64 => {
+            require_int(key)?;
+            let key = key
+                .extract::<u64>()
+                .map_err(|_| out_of_range(key, "uint64"))?;
+            sink.key(buf.format(key))
+        }
+        // Not valid map key types.
+        ScalarType::Float | ScalarType::Double | ScalarType::Bytes => {
+            Err(type_got("unsupported map key", key))
+        }
     }
 }
 

@@ -178,6 +178,9 @@ def _validate_enum(desc: DescEnum, value: object) -> None:
     if not desc.open and value not in desc._values_by_number:
         msg = f"invalid enum value {value} for enum {desc.type_name}"
         raise ValueError(msg)
+    if not (INT32_MIN <= value < INT32_MAX):
+        msg = f"value {value:d} out of range for enum {desc.type_name}"
+        raise ValueError(msg)
 
 
 def _validate_scalar_type(scalar_type: ScalarType, value: Any) -> None:
