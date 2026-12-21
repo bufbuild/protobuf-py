@@ -34,8 +34,14 @@ const BOOTSTRAP: &str = r#"
 from json import JSONDecodeError
 
 from protobuf import Message, Registry
+from protobuf._descriptors import (
+    DescFieldValueEnum, DescFieldValueList, DescFieldValueMap,
+    DescFieldValueMessage, DescMessage, FieldPresence,
+)
 from protobuf._to_binary import ToBinaryOptions, write_message
 from protobuf._wire import BinaryWriter
+from protobuf.wkt import Any
+from protobuf.wkt._mixin._any import type_url_to_name
 from protobuf.wkt.google.protobuf import (
     any_pb, api_pb, descriptor_pb, duration_pb, empty_pb, field_mask_pb,
     source_context_pb, struct_pb, timestamp_pb, type_pb, wrappers_pb,
@@ -70,6 +76,43 @@ def contents(message):
     writer = BinaryWriter()
     write_message(message, writer, ToBinaryOptions(write_unknown_fields=True))
     return writer.finish()
+
+def clear_null_values(message):
+    changed = False
+    if isinstance(message, Any):
+        try:
+            desc = registry.message(type_url_to_name(message.type_url))
+            if desc is None:
+                return False
+            inner = desc.type()
+            Message._merge_from_binary(inner, message.value, False)
+        except (ValueError, TypeError, EOFError, OverflowError, RecursionError):
+            return False
+        if clear_null_values(inner):
+            message.value = contents(inner)
+            return True
+        return False
+    for field in message._desc.fields:
+        if not message._contains_member(field):
+            continue
+        value = message._get_member(field)
+        match field.value:
+            case DescFieldValueEnum(enum=enum):
+                if (
+                    enum.type_name == "google.protobuf.NullValue"
+                    and field.presence == FieldPresence.IMPLICIT
+                ):
+                    message._set_member(field, 0)
+                    changed = True
+            case DescFieldValueMessage():
+                changed |= clear_null_values(value)
+            case DescFieldValueList(element=DescMessage()):
+                for item in value:
+                    changed |= clear_null_values(item)
+            case DescFieldValueMap(value=DescMessage()):
+                for item in value.values():
+                    changed |= clear_null_values(item)
+    return changed
 "#;
 
 /// The message types and the registry they are in.
@@ -87,6 +130,9 @@ pub struct Harness {
     contents: Py<PyAny>,
     /// `json.JSONDecodeError`.
     json_decode_error: Py<PyAny>,
+    /// Clears implicit `NullValue` fields set to a number other than zero,
+    /// which JSON can't represent, so that the message round-trips.
+    clear_null_values: Py<PyAny>,
 }
 
 /// Where to find the interpreter's home and the Python packages.
@@ -182,6 +228,7 @@ static HARNESS: LazyLock<Harness> = LazyLock::new(|| {
                 .unbind(),
             contents: item("contents").unbind(),
             json_decode_error: item("JSONDecodeError").unbind(),
+            clear_null_values: item("clear_null_values").unbind(),
         }
     })
 });
@@ -604,13 +651,10 @@ fn check_json(message: &Bound<'_, PyAny>, options: JsonOptions) {
         return;
     };
     assert_eq!(native, python, "to_json of {class}");
-    // Parsing normalizes values that serialize lossily, such as a NullValue
-    // field set to a number other than zero, which serializes as null.
-    let json = json_round_trip(&class, &native, options);
     // Map entries are serialized last to first, so it takes two round trips
     // to get the same JSON back.
-    let twice = json_round_trip(&class, &json_round_trip(&class, &json, options), options);
-    assert_eq!(twice, json, "JSON round trip of {class}");
+    let twice = json_round_trip(&class, &json_round_trip(&class, &native, options), options);
+    assert_eq!(twice, native, "JSON round trip of {class}");
 }
 
 /// Serializes the message that `json` parses to as `class` again, checking
@@ -637,5 +681,11 @@ fn json_round_trip(class: &Bound<'_, PyType>, json: &str, options: JsonOptions) 
 /// If the implementations disagree or a round trip changes the message.
 pub fn check_serialization(message: &Bound<'_, PyAny>, json_options: JsonOptions) {
     check_binary(message);
+    let py = message.py();
+    expect_ok(
+        py,
+        harness().clear_null_values.bind(py).call1((message,)),
+        "clearing NullValue fields",
+    );
     check_json(message, json_options);
 }
