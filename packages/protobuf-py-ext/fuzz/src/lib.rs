@@ -1,6 +1,7 @@
 //! What the fuzz targets share: an embedded interpreter running protobuf-py
 //! with the instrumented extension, the message types to fuzz, and the checks
-//! that the extension and protobuf-py's Python code marshal alike.
+//! that the extension and protobuf-py's Python code marshal, compare, copy, and
+//! merge alike.
 //!
 //! The extension only works on Python message classes, so the targets cannot
 //! call it without an interpreter. The interpreter itself is not instrumented,
@@ -10,6 +11,10 @@
 //! before protobuf-py's `Message`, which the extension overrides the
 //! marshaling methods of. Calling `Message`'s methods directly runs the
 //! Python marshaling on the same messages.
+
+mod operations;
+
+pub use operations::check_operations;
 
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
@@ -31,9 +36,11 @@ const REPO: &str = env!("PROTOBUF_PY_FUZZ_REPO");
 /// Imports the message types and returns them sorted by name, with a registry
 /// of all of them for `Any` and extensions.
 const BOOTSTRAP: &str = r#"
+from copy import copy, deepcopy
 from json import JSONDecodeError
+from operator import eq
 
-from protobuf import Message, Registry
+from protobuf import Message, Registry, merge_from
 from protobuf._to_binary import ToBinaryOptions, write_message
 from protobuf._wire import BinaryWriter
 from protobuf.wkt.google.protobuf import (
@@ -70,6 +77,35 @@ def contents(message):
     writer = BinaryWriter()
     write_message(message, writer, ToBinaryOptions(write_unknown_fields=True))
     return writer.finish()
+
+# Message's methods that the extension overrides, which recurse through the
+# methods of nested messages. The extension defines __ne__ too, which Message
+# inherits from object.
+python_methods = {
+    name: Message.__dict__[name]
+    for name in ("__eq__", "__copy__", "__deepcopy__", "_merge_from")
+}
+python_methods["__ne__"] = object.__ne__
+
+def call_python(function, args):
+    for message_type in types:
+        for name, method in python_methods.items():
+            setattr(message_type, name, method)
+    try:
+        return function(*args)
+    finally:
+        for message_type in types:
+            for name in python_methods:
+                delattr(message_type, name)
+
+def merge(target, source, ignore_unknown_fields):
+    merge_from(target, source, ignore_unknown_fields=ignore_unknown_fields)
+
+def shares_values(message, other):
+    return all(
+        getattr(message, member.local_name) is getattr(other, member.local_name)
+        for member in message._desc.members
+    )
 "#;
 
 /// The message types and the registry they are in.
@@ -87,6 +123,22 @@ pub struct Harness {
     contents: Py<PyAny>,
     /// `json.JSONDecodeError`.
     json_decode_error: Py<PyAny>,
+    /// Calls a function with a tuple of arguments while the message types
+    /// resolve the methods that the extension overrides for comparing,
+    /// copying, and merging to `Message`'s, so that nested messages use them
+    /// too.
+    call_python: Py<PyAny>,
+    /// `operator.eq`.
+    eq: Py<PyAny>,
+    /// `copy.copy`.
+    copy: Py<PyAny>,
+    /// `copy.deepcopy`.
+    deepcopy: Py<PyAny>,
+    /// `protobuf.merge_from` with `ignore_unknown_fields` as a positional
+    /// argument.
+    merge: Py<PyAny>,
+    /// Whether two messages hold the same objects in each field.
+    shares_values: Py<PyAny>,
 }
 
 /// Where to find the interpreter's home and the Python packages.
@@ -182,6 +234,12 @@ static HARNESS: LazyLock<Harness> = LazyLock::new(|| {
                 .unbind(),
             contents: item("contents").unbind(),
             json_decode_error: item("JSONDecodeError").unbind(),
+            call_python: item("call_python").unbind(),
+            eq: item("eq").unbind(),
+            copy: item("copy").unbind(),
+            deepcopy: item("deepcopy").unbind(),
+            merge: item("merge").unbind(),
+            shares_values: item("shares_values").unbind(),
         }
     })
 });
@@ -448,7 +506,7 @@ pub fn agree<T>(
     }
 }
 
-/// Checks that the messages that the implementations parsed are the same.
+/// Checks that the messages that the implementations made are the same.
 ///
 /// Compares what they serialize to, since `==` skips unknown fields and
 /// extensions, and NaN fields never compare equal. Serializes without
@@ -464,13 +522,13 @@ pub fn check_same_message(context: &str, native: &Bound<'_, PyAny>, python: &Bou
     let python_contents = expect_ok(py, contents.call1((python,)), "serializing to compare");
     assert!(
         expect_ok(py, native_contents.eq(&python_contents), "comparing"),
-        "{context}: native parsed {native:?} but Python {python:?}\n\
+        "{context}: native made {native:?} but Python {python:?}\n\
          native: {native_contents:?}\npython: {python_contents:?}"
     );
 }
 
 /// Parses `binary` with both implementations and checks that they agree,
-/// returning the native message if they succeeded.
+/// returning the native and Python messages if they succeeded.
 ///
 /// # Panics
 ///
@@ -480,7 +538,7 @@ pub fn parse_binary<'py>(
     class: &Bound<'py, PyType>,
     binary: &[u8],
     ignore_unknown_fields: bool,
-) -> Option<Bound<'py, PyAny>> {
+) -> Option<(Bound<'py, PyAny>, Bound<'py, PyAny>)> {
     let (native, python) = agree(
         class.py(),
         "from_binary",
@@ -488,11 +546,11 @@ pub fn parse_binary<'py>(
         from_binary(Implementation::Python, class, binary, ignore_unknown_fields),
     )?;
     check_same_message("from_binary", &native, &python);
-    Some(native)
+    Some((native, python))
 }
 
 /// Parses `json` with both implementations and checks that they agree,
-/// returning the native message if they succeeded.
+/// returning the native and Python messages if they succeeded.
 ///
 /// # Panics
 ///
@@ -502,7 +560,7 @@ pub fn parse_json<'py>(
     class: &Bound<'py, PyType>,
     json: &Bound<'py, PyAny>,
     ignore_unknown_fields: bool,
-) -> Option<Bound<'py, PyAny>> {
+) -> Option<(Bound<'py, PyAny>, Bound<'py, PyAny>)> {
     let native = from_json(Implementation::Native, class, json, ignore_unknown_fields);
     let python = from_json(Implementation::Python, class, json, ignore_unknown_fields);
     if let (Err(error), Ok(_)) = (&native, &python)
@@ -512,7 +570,7 @@ pub fn parse_json<'py>(
     }
     let (native, python) = agree(class.py(), "from_json", native, python)?;
     check_same_message("from_json", &native, &python);
-    Some(native)
+    Some((native, python))
 }
 
 /// The most digits jiter reads in the integer part of a number.
@@ -617,7 +675,7 @@ fn check_json(message: &Bound<'_, PyAny>, options: JsonOptions) {
 /// that the implementations parse it alike.
 fn json_round_trip(class: &Bound<'_, PyType>, json: &str, options: JsonOptions) -> String {
     let py = class.py();
-    let parsed = parse_json(class, &PyString::new(py, json).into_any(), false)
+    let (parsed, _) = parse_json(class, &PyString::new(py, json).into_any(), false)
         .unwrap_or_else(|| panic!("{class} serialized {json} but did not parse it"));
     expect_ok(
         py,

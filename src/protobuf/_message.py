@@ -229,7 +229,8 @@ class Message(Generic[FieldNamesT], metaclass=MessageMeta):  # noqa: PLW1641
         ):
             if hasattr(self, name):
                 object_setattr(new, name, getattr(self, name))
-        new._present.update(self._present)
+        for number in self._present:
+            new._set_field_number_present(number)
         if uf := self._unknown_fields:
             new._get_or_init_unknown_fields().update(
                 {k: v.copy() for k, v in uf.items()}
