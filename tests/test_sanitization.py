@@ -17,7 +17,10 @@ import keyword
 
 import pytest
 
+from protobuf import Message
 from protobuf._sanitization import (
+    _PYTHON_KEYWORDS,
+    _RESERVED_MESSAGE_ATTRS,
     escape_class_name,
     escape_enum_attr,
     escape_extension_name,
@@ -128,6 +131,13 @@ def test_escape_proto_module_component_hash(ident: str, expected: str) -> None:
 )
 def test_escape_message_attr(ident: str, expected: str) -> None:
     assert escape_message_attr(ident) == expected
+
+
+def test_reserved_message_attrs_match_message() -> None:
+    # A public name on Message that is not reserved would be shadowed by a field
+    # of the same name. `self` is reserved for the generated __init__ parameter.
+    public = {name for name in dir(Message) if not name.startswith("_")}
+    assert public == _RESERVED_MESSAGE_ATTRS - _PYTHON_KEYWORDS - {"self"}
 
 
 @pytest.mark.parametrize(
